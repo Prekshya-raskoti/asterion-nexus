@@ -49,54 +49,62 @@ export default function Booking() {
     <div>
       <h3>Book a Specialist</h3>
 
-      <input
-        placeholder="Search by skill"
-        value={skill}
-        onChange={(e) => setSkill(e.target.value)}
-        style={{ padding: 8, marginRight: 8 }}
-      />
-      <button onClick={search}>Search</button>
+      <div style={{ marginBottom: 12 }}>
+        <input
+          placeholder="Search by skill"
+          value={skill}
+          onChange={(e) => setSkill(e.target.value)}
+          style={{ marginRight: 8 }}
+        />
+        <button onClick={search}>Search</button>
+      </div>
 
-      <ul>
-        {specialists.map((s) => (
-          <li key={s.id} style={{ marginBottom: 8 }}>
-            <label>
-              <input
-                type="radio"
-                name="specialist"
-                value={s.id}
-                onChange={() => setSpecialistId(s.id)}
-              />{' '}
-              <strong>{s.name}</strong> - {s.expertise}
-            </label>
-            <ul>
-              {s.qualifications.map((q) => (
-                <li key={q.id}>
-                  {q.name} (valid until {q.validUntil.slice(0, 10)})
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
+      {specialists.map((s) => (
+        <div className="card" key={s.id}>
+          <label>
+            <input
+              type="radio"
+              name="specialist"
+              onChange={() => setSpecialistId(s.id)}
+            />{' '}
+            <strong>{s.name}</strong> - {s.expertise}
+          </label>
+          <div style={{ fontSize: 13, marginTop: 6 }}>
+            {s.qualifications.map((q) => (
+              <div key={q.id}>
+                {q.name} (valid until {q.validUntil.slice(0, 10)})
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
 
-      <div style={{ margin: '12px 0' }}>
+      <div className="card">
         <label>
           Start:{' '}
-          <input type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
+          <input
+            type="datetime-local"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+          />
         </label>
+        <br />
         <br />
         <label>
           End:{' '}
-          <input type="datetime-local" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+          <input
+            type="datetime-local"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+          />
         </label>
+        <br />
+        <br />
+        <button onClick={book}>Book specialist</button>
+        {message && (
+          <p className={isError ? 'msg-error' : 'msg-ok'}>{message}</p>
+        )}
       </div>
-
-      <button onClick={book}>Book specialist</button>
-
-      {message && (
-        <p style={{ color: isError ? 'red' : 'green' }}>{message}</p>
-      )}
     </div>
   );
 }
