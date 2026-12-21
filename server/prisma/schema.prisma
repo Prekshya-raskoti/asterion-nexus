@@ -18,6 +18,8 @@ model User {
   password  String
   role      String
   createdAt DateTime @default(now())
+  inspectionsRecorded InspectionRecord[] @relation("InspectionsRecorded")
+  auditLogs           AuditLog[]         @relation("AuditByUser")
   bookingsMade Booking[] @relation("BookingsMade")
   reviews             Review[]           @relation("ReviewsByUser")
   exceptionsRequested ExceptionRequest[] @relation("ExceptionsRequested")
@@ -30,6 +32,7 @@ model Project {
   name      String
   location  String
   createdAt DateTime @default(now())
+  inspectionRecords InspectionRecord[]
   bookings Booking[]
   exceptionRequests ExceptionRequest[]
   documents Document[]
@@ -69,6 +72,7 @@ model ProcedureVersion {
   documentVersionId      Int
   documentVersion        DocumentVersion @relation(fields: [documentVersionId], references: [id])
   createdAt              DateTime        @default(now())
+  inspectionRecords InspectionRecord[]
   exceptionRequests ExceptionRequest[]
 }
 
@@ -138,4 +142,39 @@ model Booking {
   project      Project    @relation(fields: [projectId], references: [id])
   bookedById   Int
   bookedBy     User       @relation("BookingsMade", fields: [bookedById], references: [id])
+}
+
+model InspectionRecord {
+  id                 Int              @id @default(autoincrement())
+  inspectionDate     DateTime
+  findings           String
+  createdAt          DateTime         @default(now())
+  projectId          Int
+  project            Project          @relation(fields: [projectId], references: [id])
+  procedureVersionId Int
+  procedureVersion   ProcedureVersion @relation(fields: [procedureVersionId], references: [id])
+  recordedById       Int
+  recordedBy         User             @relation("InspectionsRecorded", fields: [recordedById], references: [id])
+  evidence           Evidence[]
+}
+
+model Evidence {
+  id                 Int              @id @default(autoincrement())
+  evidenceType       String
+  description        String?
+  fileLocation       String
+  uploadedAt         DateTime         @default(now())
+  inspectionRecordId Int
+  inspectionRecord   InspectionRecord @relation(fields: [inspectionRecordId], references: [id])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  action    String
+  entity    String
+  entityId  Int?
+  details   String?
+  timestamp DateTime @default(now())
+  userId    Int?
+  user      User?    @relation("AuditByUser", fields: [userId], references: [id])
 }
