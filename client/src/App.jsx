@@ -3,6 +3,7 @@ import Login from './pages/Login';
 import Documents from './pages/Documents';
 import Reviews from './pages/Reviews';
 import Booking from './pages/Booking';
+import Exceptions from './pages/Exceptions';
 
 export default function App() {
   const [user, setUser] = useState(
@@ -19,6 +20,7 @@ export default function App() {
 
   const canReview = ['reviewer', 'admin'].includes(user.role);
   const canBook = ['manager', 'admin'].includes(user.role);
+  const canException = ['engineer', 'manager', 'admin'].includes(user.role);
 
   function tab(name, label) {
     return (
@@ -42,6 +44,7 @@ export default function App() {
           {tab('documents', 'Documents')}
           {canReview && tab('reviews', 'Pending Reviews')}
           {canBook && tab('booking', 'Book Specialist')}
+          {canException && tab('exceptions', 'Exceptions')}
           <button className="btn-danger" onClick={logout}>
             Logout
           </button>
@@ -52,7 +55,7 @@ export default function App() {
         {page === 'documents' && <Documents user={user} />}
         {page === 'reviews' && canReview && <Reviews />}
         {page === 'booking' && canBook && <Booking />}
-      </div>
+        {page === 'exceptions' && canException && <Exceptions user={user} />}      </div>
     </div>
   );
 }
