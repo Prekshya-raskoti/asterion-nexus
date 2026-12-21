@@ -20,17 +20,39 @@ export default function App() {
   const canReview = ['reviewer', 'admin'].includes(user.role);
   const canBook = ['manager', 'admin'].includes(user.role);
 
+  function tab(name, label) {
+    return (
+      <button
+        className={page === name ? 'active' : ''}
+        onClick={() => setPage(name)}
+      >
+        {label}
+      </button>
+    );
+  }
+
   return (
-    <div style={{ padding: 16 }}>
-      <h2>Welcome, {user.name} ({user.role})</h2>
-      <button onClick={() => setPage('documents')}>Documents</button>{' '}
-      {canReview && <button onClick={() => setPage('reviews')}>Pending Reviews</button>}{' '}
-      {canBook && <button onClick={() => setPage('booking')}>Book Specialist</button>}{' '}
-      <button onClick={logout}>Logout</button>
-      <hr />
-      {page === 'documents' && <Documents user={user} />}
-      {page === 'reviews' && canReview && <Reviews />}
-      {page === 'booking' && canBook && <Booking />}
+    <div>
+      <div className="navbar">
+        <h2>Asterion Nexus</h2>
+        <div className="role">
+          {user.name} ({user.role})
+        </div>
+        <div className="nav-buttons">
+          {tab('documents', 'Documents')}
+          {canReview && tab('reviews', 'Pending Reviews')}
+          {canBook && tab('booking', 'Book Specialist')}
+          <button className="btn-danger" onClick={logout}>
+            Logout
+          </button>
+        </div>
+      </div>
+
+      <div className="container">
+        {page === 'documents' && <Documents user={user} />}
+        {page === 'reviews' && canReview && <Reviews />}
+        {page === 'booking' && canBook && <Booking />}
+      </div>
     </div>
   );
 }
