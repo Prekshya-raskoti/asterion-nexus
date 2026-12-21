@@ -15,4 +15,5 @@ app.use('/api/documents', require('./routes/documents'));
 app.use('/api/reviews', require('./routes/reviews'));
 app.use('/api/exceptions', require('./routes/exceptions'));
 app.use('/api/bookings', require('./routes/bookings'));
+app.use('/api/inspections', require('./routes/inspections'));
 app.listen(5000, () => console.log('Server running on port 5000'));
