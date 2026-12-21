@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Login from './pages/Login';
+import Documents from './pages/Documents';
 
 export default function App() {
   const [user, setUser] = useState(
@@ -17,6 +18,8 @@ export default function App() {
     <div style={{ padding: 16 }}>
       <h2>Welcome, {user.name} ({user.role})</h2>
       <button onClick={logout}>Logout</button>
+      <hr />
+      <Documents user={user} />
     </div>
   );
 }
