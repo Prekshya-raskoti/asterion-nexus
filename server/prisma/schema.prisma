@@ -49,6 +49,17 @@ model DocumentVersion {
   createdById   Int
   createdBy     User     @relation(fields: [createdById], references: [id])
   createdAt     DateTime @default(now())
-
+  procedureVersions ProcedureVersion[]
   @@unique([documentId, versionNumber])
+}
+
+model ProcedureVersion {
+  id                     Int             @id @default(autoincrement())
+  name                   String
+  equipmentConfiguration String
+  location               String
+  approvalStatus         String          @default("pending")
+  documentVersionId      Int
+  documentVersion        DocumentVersion @relation(fields: [documentVersionId], references: [id])
+  createdAt              DateTime        @default(now())
 }
