@@ -18,6 +18,7 @@ model User {
   password  String
   role      String
   createdAt DateTime @default(now())
+  bookingsMade Booking[] @relation("BookingsMade")
   reviews             Review[]           @relation("ReviewsByUser")
   exceptionsRequested ExceptionRequest[] @relation("ExceptionsRequested")
   exceptionsDecided   ExceptionRequest[] @relation("ExceptionsDecided")
@@ -29,6 +30,7 @@ model Project {
   name      String
   location  String
   createdAt DateTime @default(now())
+  bookings Booking[]
   exceptionRequests ExceptionRequest[]
   documents Document[]
 }
@@ -95,4 +97,45 @@ model ExceptionRequest {
   requestedBy        User             @relation("ExceptionsRequested", fields: [requestedById], references: [id])
   decidedById        Int?
   decidedBy          User?            @relation("ExceptionsDecided", fields: [decidedById], references: [id])
+}
+
+model Specialist {
+  id             Int             @id @default(autoincrement())
+  name           String
+  expertise      String
+  createdAt      DateTime        @default(now())
+  qualifications Qualification[]
+  availabilities Availability[]
+  bookings       Booking[]
+}
+
+model Qualification {
+  id          Int        @id @default(autoincrement())
+  name        String
+  validFrom   DateTime
+  validUntil  DateTime
+  specialistId Int
+  specialist  Specialist @relation(fields: [specialistId], references: [id])
+}
+
+model Availability {
+  id           Int        @id @default(autoincrement())
+  startTime    DateTime
+  endTime      DateTime
+  specialistId Int
+  specialist   Specialist @relation(fields: [specialistId], references: [id])
+}
+
+model Booking {
+  id           Int        @id @default(autoincrement())
+  startTime    DateTime
+  endTime      DateTime
+  status       String     @default("confirmed")
+  createdAt    DateTime   @default(now())
+  specialistId Int
+  specialist   Specialist @relation(fields: [specialistId], references: [id])
+  projectId    Int
+  project      Project    @relation(fields: [projectId], references: [id])
+  bookedById   Int
+  bookedBy     User       @relation("BookingsMade", fields: [bookedById], references: [id])
 }
