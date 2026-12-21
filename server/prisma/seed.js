@@ -26,6 +26,18 @@ async function main() {
     update: {},
     create: { name: 'Demo Bridge Inspection', location: 'London' },
   });
+  
+    await prisma.procedureVersion.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      name: 'Bridge Inspection Procedure - Standard',
+      equipmentConfiguration: 'Standard',
+      location: 'London',
+      approvalStatus: 'approved',
+      documentVersionId: 1,
+    },
+  });
   console.log('Demo users created');
 }
 

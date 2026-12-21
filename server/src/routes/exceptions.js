@@ -1,0 +1,105 @@
+const express = require('express');
+const prisma = require('../lib/prisma');
+const { authenticate, authorize } = require('../middleware/auth');
+
+const router = express.Router();
+
+// Exception request garne (engineer)
+router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) => {
+  const { reason, projectId, procedureVersionId } = req.body;
+
+  if (!reason || !projectId || !procedureVersionId) {
+    return res.status(400).json({ message: 'Reason, project and procedure version are required' });
+  }
+
+  const procedure = await prisma.procedureVersion.findUnique({
+    where: { id: Number(procedureVersionId) },
+  });
+  if (!procedure) {
+    return res.status(404).json({ message: 'Procedure version not found' });
+  }
+  if (procedure.approvalStatus !== 'approved') {
+    return res.status(400).json({ message: 'Exceptions can only be requested for approved procedures' });
+  }
+
+  // Duplicate pending request check
+  const duplicate = await prisma.exceptionRequest.findFirst({
+    where: {
+      projectId: Number(projectId),
+      procedureVersionId: Number(procedureVersionId),
+      requestedById: req.user.id,
+      status: 'pending',
+    },
+  });
+  if (duplicate) {
+    return res.status(409).json({ message: 'A pending request already exists' });
+  }
+
+  const request = await prisma.exceptionRequest.create({
+    data: {
+      reason,
+      projectId: Number(projectId),
+      procedureVersionId: Number(procedureVersionId),
+      requestedById: req.user.id,
+    },
+  });
+
+  await prisma.auditLog.create({
+    data: {
+      action: 'EXCEPTION_REQUESTED',
+      entity: 'ExceptionRequest',
+      entityId: request.id,
+      details: reason,
+      userId: req.user.id,
+    },
+  });
+
+  res.status(201).json(request);
+});
+
+// Pending requests herne (manager)
+router.get('/pending', authenticate, authorize('manager', 'admin'), async (req, res) => {
+  const requests = await prisma.exceptionRequest.findMany({
+    where: { status: 'pending' },
+    orderBy: { requestDate: 'asc' },
+  });
+  res.json(requests);
+});
+
+// Decision garne (manager)
+router.patch('/:id/decision', authenticate, authorize('manager', 'admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  const { decision } = req.body;
+
+  if (!['approved', 'rejected'].includes(decision)) {
+    return res.status(400).json({ message: 'Decision must be approved or rejected' });
+  }
+
+  const request = await prisma.exceptionRequest.findUnique({ where: { id } });
+  if (!request) {
+    return res.status(404).json({ message: 'Request not found' });
+  }
+  if (request.status !== 'pending') {
+    return res.status(400).json({ message: 'This request has already been decided' });
+  }
+
+  const [updated] = await prisma.$transaction([
+    prisma.exceptionRequest.update({
+      where: { id },
+      data: { status: decision, decidedById: req.user.id, decisionDate: new Date() },
+    }),
+    prisma.auditLog.create({
+      data: {
+        action: 'EXCEPTION_DECIDED',
+        entity: 'ExceptionRequest',
+        entityId: id,
+        details: `Decision: ${decision}`,
+        userId: req.user.id,
+      },
+    }),
+  ]);
+
+  res.json(updated);
+});
+
+module.exports = router;

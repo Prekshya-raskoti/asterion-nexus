@@ -13,5 +13,6 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/documents', require('./routes/documents'));
 app.use('/api/reviews', require('./routes/reviews'));
+app.use('/api/exceptions', require('./routes/exceptions'));
 
 app.listen(5000, () => console.log('Server running on port 5000'));
