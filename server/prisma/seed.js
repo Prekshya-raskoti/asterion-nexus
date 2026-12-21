@@ -21,6 +21,11 @@ async function main() {
       create: { ...u, password },
     });
   }
+    await prisma.project.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { name: 'Demo Bridge Inspection', location: 'London' },
+  });
   console.log('Demo users created');
 }
 
