@@ -18,6 +18,9 @@ model User {
   password  String
   role      String
   createdAt DateTime @default(now())
+  reviews             Review[]           @relation("ReviewsByUser")
+  exceptionsRequested ExceptionRequest[] @relation("ExceptionsRequested")
+  exceptionsDecided   ExceptionRequest[] @relation("ExceptionsDecided")
   versions  DocumentVersion[]
 }
 
@@ -26,6 +29,7 @@ model Project {
   name      String
   location  String
   createdAt DateTime @default(now())
+  exceptionRequests ExceptionRequest[]
   documents Document[]
 }
 
@@ -49,6 +53,7 @@ model DocumentVersion {
   createdById   Int
   createdBy     User     @relation(fields: [createdById], references: [id])
   createdAt     DateTime @default(now())
+  reviews Review[]
   procedureVersions ProcedureVersion[]
   @@unique([documentId, versionNumber])
 }
@@ -62,4 +67,32 @@ model ProcedureVersion {
   documentVersionId      Int
   documentVersion        DocumentVersion @relation(fields: [documentVersionId], references: [id])
   createdAt              DateTime        @default(now())
+  exceptionRequests ExceptionRequest[]
+}
+
+model Review {
+  id                Int             @id @default(autoincrement())
+  decision          String
+  comments          String?
+  reviewDate        DateTime        @default(now())
+  documentVersionId Int
+  documentVersion   DocumentVersion @relation(fields: [documentVersionId], references: [id])
+  reviewerId        Int
+  reviewer          User            @relation("ReviewsByUser", fields: [reviewerId], references: [id])
+}
+
+model ExceptionRequest {
+  id                 Int              @id @default(autoincrement())
+  reason             String
+  status             String           @default("pending")
+  requestDate        DateTime         @default(now())
+  decisionDate       DateTime?
+  projectId          Int
+  project            Project          @relation(fields: [projectId], references: [id])
+  procedureVersionId Int
+  procedureVersion   ProcedureVersion @relation(fields: [procedureVersionId], references: [id])
+  requestedById      Int
+  requestedBy        User             @relation("ExceptionsRequested", fields: [requestedById], references: [id])
+  decidedById        Int?
+  decidedBy          User?            @relation("ExceptionsDecided", fields: [decidedById], references: [id])
 }
