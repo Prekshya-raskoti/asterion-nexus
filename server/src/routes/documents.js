@@ -73,5 +73,59 @@ router.get('/', authenticate, async (req, res) => {
 
   res.json(documents);
 });
+// Naya version upload (steward matra) - purano version edit hudaina
+router.post(
+  '/:id/versions',
+  authenticate,
+  authorize('steward', 'admin'),
+  upload.single('file'),
+  async (req, res) => {
+    const documentId = Number(req.params.id);
 
+    if (!req.file) {
+      return res.status(400).json({ message: 'File is required' });
+    }
+
+    const document = await prisma.document.findUnique({
+      where: { id: documentId },
+      include: { versions: { orderBy: { versionNumber: 'desc' }, take: 1 } },
+    });
+    if (!document) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+
+    const nextNumber = document.versions[0].versionNumber + 1;
+
+    const version = await prisma.documentVersion.create({
+      data: {
+        versionNumber: nextNumber,
+        filePath: req.file.filename,
+        documentId,
+        createdById: req.user.id,
+      },
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        action: 'VERSION_UPLOADED',
+        entity: 'DocumentVersion',
+        entityId: version.id,
+        details: `Version ${nextNumber} uploaded for: ${document.title}`,
+        userId: req.user.id,
+      },
+    });
+
+    res.status(201).json(version);
+  }
+);
+
+// Document ko version history herne
+router.get('/:id/history', authenticate, async (req, res) => {
+  const versions = await prisma.documentVersion.findMany({
+    where: { documentId: Number(req.params.id) },
+    include: { reviews: true },
+    orderBy: { versionNumber: 'asc' },
+  });
+  res.json(versions);
+});
 module.exports = router;
