@@ -4,12 +4,14 @@ import api from '../api/api';
 export default function Reviews() {
   const [versions, setVersions] = useState([]);
   const [message, setMessage] = useState('');
+  const [isError, setIsError] = useState(false);
 
   async function load() {
     try {
       const res = await api.get('/reviews/pending');
       setVersions(res.data);
     } catch (err) {
+      setIsError(true);
       setMessage(err.response?.data?.message || 'Failed to load');
     }
   }
@@ -24,9 +26,11 @@ export default function Reviews() {
         decision,
         comments: decision,
       });
+      setIsError(false);
       setMessage(`Version ${decision}`);
       load();
     } catch (err) {
+      setIsError(true);
       setMessage(err.response?.data?.message || 'Review failed');
     }
   }
@@ -34,20 +38,29 @@ export default function Reviews() {
   return (
     <div>
       <h3>Pending Reviews</h3>
-      {message && <p style={{ color: 'darkblue' }}>{message}</p>}
-      {versions.length === 0 && <p>No pending versions</p>}
-      <ul>
-        {versions.map((v) => (
-          <li key={v.id} style={{ marginBottom: 8 }}>
-            <strong>{v.document.title}</strong> - v{v.versionNumber}{' '}
-            <button onClick={() => review(v.id, 'approved')}>Approve</button>{' '}
-            <button onClick={() => review(v.id, 'rejected')}>Reject</button>{' '}
-            <button onClick={() => review(v.id, 'changes_requested')}>
-              Request changes
-            </button>
-          </li>
-        ))}
-      </ul>
+      {message && (
+        <p className={isError ? 'msg-error' : 'msg-ok'}>{message}</p>
+      )}
+      {versions.length === 0 && <p>No pending versions.</p>}
+
+      {versions.map((v) => (
+        <div className="card" key={v.id}>
+          <strong>{v.document.title}</strong>
+          <div style={{ fontSize: 13, margin: '4px 0 10px' }}>
+            Version v{v.versionNumber}{' '}
+            <span className="badge pending">pending</span>
+          </div>
+          <button className="btn-success" onClick={() => review(v.id, 'approved')}>
+            Approve
+          </button>{' '}
+          <button className="btn-danger" onClick={() => review(v.id, 'rejected')}>
+            Reject
+          </button>{' '}
+          <button onClick={() => review(v.id, 'changes_requested')}>
+            Request changes
+          </button>
+        </div>
+      ))}
     </div>
   );
 }
