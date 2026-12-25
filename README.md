@@ -68,8 +68,8 @@ cd ../client
 npm install
 
 2. Create `server/.env`:
-DATABASE_URL="postgresql://neondb_owner:npg_ZaqMsYLwC58J@ep-cool-sky-bjfefhoa.c-3.eu-west-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
-JWT_SECRET=asterion_nexus_secret_key_change_later
+DATABASE_URL=
+JWT_SECRET=
 
 3. Create tables and demo data:
 cd server
