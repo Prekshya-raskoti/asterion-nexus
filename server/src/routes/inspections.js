@@ -17,7 +17,7 @@ const upload = multer({
   }),
 });
 
-// Inspection record garne (engineer)
+
 router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) => {
   const { projectId, procedureVersionId, inspectionDate, findings } = req.body;
 
@@ -59,7 +59,7 @@ router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) 
   res.status(201).json(record);
 });
 
-// Evidence upload (engineer)
+
 router.post('/:id/evidence', authenticate, authorize('engineer', 'admin'), upload.single('file'), async (req, res) => {
   const id = Number(req.params.id);
 
@@ -93,7 +93,7 @@ router.post('/:id/evidence', authenticate, authorize('engineer', 'admin'), uploa
   res.status(201).json(evidence);
 });
 
-// Inspection herne (engineer, manager, client)
+
 router.get('/:id', authenticate, authorize('engineer', 'manager', 'client', 'admin'), async (req, res) => {
   const record = await prisma.inspectionRecord.findUnique({
     where: { id: Number(req.params.id) },

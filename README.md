@@ -112,12 +112,6 @@ All demo users have the password `password123`.
 - Email notifications are simulated, not sent.
 - [add any other limitation you find]
 
-## Use of AI tools
-
-AI tools, including ChatGPT, were used during the development of this project as a support resource. They were mainly used to clarify technical concepts, understand React and Node.js implementation approaches, troubleshoot errors, and explore possible solutions when developing different features.
-
-The overall system design, implementation decisions, feature integration, testing, and deployment were carried out as part of my own development work. AI-generated suggestions were reviewed, adapted where appropriate, and tested before being included in the project.
-
 ## Author
 
 Prekshya Raskoti, MSc Software Engineering, University of West London.

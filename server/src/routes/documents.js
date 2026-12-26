@@ -7,7 +7,6 @@ const { authenticate, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
-// uploads folder banaune (chaina bhane)
 const uploadDir = path.join(__dirname, '../../uploads');
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir);
 
@@ -18,7 +17,6 @@ const upload = multer({
   }),
 });
 
-// Document upload (steward matra) - pahilo version banaucha
 router.post(
   '/',
   authenticate,
@@ -61,7 +59,6 @@ router.post(
   }
 );
 
-// Document list / search (login gareko sabai le)
 router.get('/', authenticate, async (req, res) => {
   const { search } = req.query;
 
@@ -73,7 +70,7 @@ router.get('/', authenticate, async (req, res) => {
 
   res.json(documents);
 });
-// Naya version upload (steward matra) - purano version edit hudaina
+
 router.post(
   '/:id/versions',
   authenticate,
@@ -119,7 +116,7 @@ router.post(
   }
 );
 
-// Document ko version history herne
+
 router.get('/:id/history', authenticate, async (req, res) => {
   const versions = await prisma.documentVersion.findMany({
     where: { documentId: Number(req.params.id) },

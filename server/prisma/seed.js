@@ -33,7 +33,6 @@ async function main() {
     create: { name: 'Sam Specialist', expertise: 'Bridge Inspection' },
   });
 
-  // Valid qualification (2027 December samma)
   const qualCount = await prisma.qualification.count({ where: { specialistId: 1 } });
   if (qualCount === 0) {
     await prisma.qualification.createMany({

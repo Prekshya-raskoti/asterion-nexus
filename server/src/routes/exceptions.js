@@ -4,7 +4,7 @@ const { authenticate, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Exception request garne (engineer)
+
 router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) => {
   const { reason, projectId, procedureVersionId } = req.body;
 
@@ -22,7 +22,7 @@ router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) 
     return res.status(400).json({ message: 'Exceptions can only be requested for approved procedures' });
   }
 
-  // Duplicate pending request check
+
   const duplicate = await prisma.exceptionRequest.findFirst({
     where: {
       projectId: Number(projectId),
@@ -57,7 +57,6 @@ router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) 
   res.status(201).json(request);
 });
 
-// Pending requests herne (manager)
 router.get('/pending', authenticate, authorize('manager', 'admin'), async (req, res) => {
   const requests = await prisma.exceptionRequest.findMany({
     where: { status: 'pending' },
@@ -66,7 +65,6 @@ router.get('/pending', authenticate, authorize('manager', 'admin'), async (req, 
   res.json(requests);
 });
 
-// Decision garne (manager)
 router.patch('/:id/decision', authenticate, authorize('manager', 'admin'), async (req, res) => {
   const id = Number(req.params.id);
   const { decision } = req.body;

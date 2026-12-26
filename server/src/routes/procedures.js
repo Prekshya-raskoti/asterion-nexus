@@ -4,7 +4,6 @@ const { authenticate, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Approved procedure haru herne (sabai login gareko le)
 router.get('/', authenticate, async (req, res) => {
   const procedures = await prisma.procedureVersion.findMany({
     where: { approvalStatus: 'approved' },
@@ -13,7 +12,7 @@ router.get('/', authenticate, async (req, res) => {
   res.json(procedures);
 });
 
-// Approved document version bata procedure banaune (steward)
+
 router.post('/', authenticate, authorize('steward', 'admin'), async (req, res) => {
   const { name, equipmentConfiguration, location, documentVersionId } = req.body;
 

@@ -4,7 +4,6 @@ const { authenticate, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Pending versions herne (reviewer matra)
 router.get('/pending', authenticate, authorize('reviewer', 'admin'), async (req, res) => {
   const versions = await prisma.documentVersion.findMany({
     where: { status: 'pending' },
@@ -14,7 +13,6 @@ router.get('/pending', authenticate, authorize('reviewer', 'admin'), async (req,
   res.json(versions);
 });
 
-// Version approve / reject garne (reviewer matra)
 router.post('/versions/:id/review', authenticate, authorize('reviewer', 'admin'), async (req, res) => {
   const versionId = Number(req.params.id);
   const { decision, comments } = req.body;
@@ -31,7 +29,6 @@ router.post('/versions/:id/review', authenticate, authorize('reviewer', 'admin')
   if (version.status !== 'pending') {
     return res.status(400).json({ message: 'This version has already been reviewed' });
   }
-  // Reviewer le afnai banayeko version review garna paudaina (conflict of interest)
   if (version.createdById === req.user.id) {
     return res.status(403).json({ message: 'You cannot review a version you created' });
   }

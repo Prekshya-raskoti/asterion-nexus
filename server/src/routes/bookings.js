@@ -4,7 +4,6 @@ const { authenticate, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Specialist search (skill/expertise anusar)
 router.get('/specialists', authenticate, async (req, res) => {
   const { skill } = req.query;
   const specialists = await prisma.specialist.findMany({
@@ -14,7 +13,6 @@ router.get('/specialists', authenticate, async (req, res) => {
   res.json(specialists);
 });
 
-// Book specialist (manager matra)
 router.post('/', authenticate, authorize('manager', 'admin'), async (req, res) => {
   const { specialistId, projectId, startTime, endTime } = req.body;
 
@@ -41,7 +39,6 @@ router.post('/', authenticate, authorize('manager', 'admin'), async (req, res) =
         throw err;
       }
 
-      // Rule 1: sabai qualification booking ko end samma valid hunuparcha
       const invalid = specialist.qualifications.filter(
         (q) => q.validFrom > start || q.validUntil < end
       );
@@ -54,7 +51,6 @@ router.post('/', authenticate, authorize('manager', 'admin'), async (req, res) =
         throw err;
       }
 
-      // Rule 2: booking overlap hunuhudaina
       const conflict = await tx.booking.findFirst({
         where: {
           specialistId: Number(specialistId),
@@ -98,7 +94,7 @@ router.post('/', authenticate, authorize('manager', 'admin'), async (req, res) =
   }
 });
 
-// Booking cancel garne
+
 router.delete('/:id', authenticate, authorize('manager', 'admin'), async (req, res) => {
   const id = Number(req.params.id);
   const booking = await prisma.booking.findUnique({ where: { id } });

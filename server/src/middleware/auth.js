@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 
-// 1. Token check garne: login gareko manche ho ki haina
+
 function authenticate(req, res, next) {
   const header = req.headers.authorization;
 
@@ -19,7 +19,6 @@ function authenticate(req, res, next) {
   }
 }
 
-// 2. Role check garne: yo role le yo kaam garna milcha ki milcha
 function authorize(...allowedRoles) {
   return (req, res, next) => {
     if (!allowedRoles.includes(req.user.role)) {
