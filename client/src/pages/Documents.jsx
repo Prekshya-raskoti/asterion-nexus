@@ -71,7 +71,7 @@ export default function Documents({ user }) {
 
       {canUpload && (
         <div className="card">
-          <h4 style={{ marginTop: 0 }}>Upload new document</h4>
+          <h4 style={{ marginTop: 0 }}>Upload a new document</h4>
           <input
             placeholder="Title"
             value={title}
