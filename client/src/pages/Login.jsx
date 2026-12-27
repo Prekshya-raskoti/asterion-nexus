@@ -22,14 +22,14 @@ export default function Login({ onLogin }) {
       <h2>Asterion Nexus</h2>
       <input
         style={{ display: 'block', width: '100%', marginBottom: 10, padding: 8 }}
-        placeholder="Email"
+        placeholder="Enter your email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
       <input
         style={{ display: 'block', width: '100%', marginBottom: 10, padding: 8 }}
         type="password"
-        placeholder="Password"
+        placeholder="Enter your password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
