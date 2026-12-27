@@ -90,7 +90,7 @@ export default function Inspections({ user }) {
             onChange={(e) => setProcedureVersionId(e.target.value)}
             style={{ display: 'block', marginBottom: 8 }}
           >
-            <option value="">Select approved procedure</option>
+            <option value="">Please select an approved procedure</option>
             {procedures.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} ({p.location})
