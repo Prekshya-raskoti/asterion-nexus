@@ -96,7 +96,7 @@ export default function Exceptions({ user }) {
       {canDecide && (
         <>
           <h4>Pending requests</h4>
-          {pending.length === 0 && <p>No pending requests.</p>}
+          {pending.length === 0 && <p>No pending requests found.</p>}
           {pending.map((r) => (
             <div className="card" key={r.id}>
               <strong>Request #{r.id}</strong>
