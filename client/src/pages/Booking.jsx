@@ -47,7 +47,7 @@ export default function Booking() {
 
   return (
     <div>
-      <h3>Book a Specialist</h3>
+      <h3>Book a Specialist Now</h3>
 
       <div style={{ marginBottom: 12 }}>
         <input
