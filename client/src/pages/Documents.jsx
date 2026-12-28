@@ -151,26 +151,43 @@ export default function Documents({ user }) {
 
             {expanded && (
               <div style={{ marginTop: 10 }}>
-                {d.versions.map((v) => (
-                  <div
-                    key={v.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      flexWrap: 'wrap',
-                      padding: '6px 0',
-                      borderTop: '1px solid #e4e7eb',
-                    }}
-                  >
-                    <span>v{v.versionNumber}</span>
-                    <span className={`badge ${v.status}`}>{v.status}</span>
-                    <span style={{ fontSize: 12, color: '#7b8794' }}>
-                      {v.createdAt.slice(0, 10)}
-                    </span>
-                    <button onClick={() => download(v)}>Download</button>
-                  </div>
-                ))}
+                {d.versions.map((v) => {
+                  const review = v.reviews?.[0];
+                  return (
+                    <div
+                      key={v.id}
+                      style={{
+                        padding: '8px 0',
+                        borderTop: '1px solid #e4e7eb',
+                        fontSize: 13,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <strong>v{v.versionNumber}</strong>
+                        <span className={`badge ${v.status}`}>{v.status}</span>
+                        <button onClick={() => download(v)}>Download</button>
+                      </div>
+
+                      <div style={{ color: '#52606d', marginTop: 4 }}>
+                        Uploaded by {v.createdBy?.name} on{' '}
+                        {new Date(v.createdAt).toLocaleString('en-GB')}
+                      </div>
+
+                      {review ? (
+                        <div style={{ marginTop: 2 }}>
+                          {review.decision.replace('_', ' ')} by{' '}
+                          <strong>{review.reviewer?.name}</strong> on{' '}
+                          {new Date(review.reviewDate).toLocaleString('en-GB')}
+                          {review.comments && <> (comment: {review.comments})</>}
+                        </div>
+                      ) : (
+                        <div style={{ marginTop: 2, color: '#d68910' }}>
+                          Waiting for review
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
 
                 {canUpload && (
                   <div style={{ marginTop: 10 }}>

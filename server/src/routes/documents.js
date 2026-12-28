@@ -64,7 +64,18 @@ router.get('/', authenticate, async (req, res) => {
 
   const documents = await prisma.document.findMany({
     where: search ? { title: { contains: search } } : {},
-    include: { versions: { orderBy: { versionNumber: 'desc' } } },
+    include: {
+      versions: {
+        orderBy: { versionNumber: 'desc' },
+        include: {
+          createdBy: { select: { name: true } },
+          reviews: {
+            orderBy: { reviewDate: 'desc' },
+            include: { reviewer: { select: { name: true } } },
+          },
+        },
+      },
+    },
     orderBy: { createdAt: 'desc' },
   });
 
