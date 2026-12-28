@@ -6,18 +6,20 @@ import Reviews from './pages/Reviews';
 import Booking from './pages/Booking';
 import Exceptions from './pages/Exceptions';
 import Inspections from './pages/Inspections';
+import ConfirmModal from './components/ConfirmModal';
 
 export default function App() {
   const [user, setUser] = useState(
     JSON.parse(localStorage.getItem('user') || 'null')
   );
   const [page, setPage] = useState('home');
+  const [showLogout, setShowLogout] = useState(false);
 
   function logout() {
-    if (!window.confirm('Are you sure you want to log out?')) return;
     localStorage.clear();
     setUser(null);
     setPage('home');
+    setShowLogout(false);
   }
 
   if (!user) return <Login onLogin={setUser} />;
@@ -52,7 +54,7 @@ export default function App() {
           {canBook && tab('booking', 'Book Specialist')}
           {canException && tab('exceptions', 'Exceptions')}
           {canInspect && tab('inspections', 'Inspections')}
-          <button className="btn-danger" onClick={logout}>
+          <button className="btn-danger" onClick={() => setShowLogout(true)}>
             Logout
           </button>
         </div>
@@ -66,6 +68,15 @@ export default function App() {
         {page === 'exceptions' && canException && <Exceptions user={user} />}
         {page === 'inspections' && canInspect && <Inspections user={user} />}
       </div>
+            {showLogout && (
+        <ConfirmModal
+          title="Log out?"
+          message="Are you sure you want to log out of Asterion Nexus?"
+          confirmText="Log out"
+          onConfirm={logout}
+          onCancel={() => setShowLogout(false)}
+        />
+      )}
     </div>
   );
 }
