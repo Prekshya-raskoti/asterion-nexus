@@ -3,7 +3,9 @@ import api from '../api/api';
 
 export default function Reviews() {
   const [versions, setVersions] = useState([]);
+  const [history, setHistory] = useState([]);
   const [comments, setComments] = useState({});
+  const [cardMsg, setCardMsg] = useState({});
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
 
@@ -11,6 +13,8 @@ export default function Reviews() {
     try {
       const res = await api.get('/reviews/pending');
       setVersions(res.data);
+      const h = await api.get('/reviews/mine');
+      setHistory(h.data);
     } catch (err) {
       setIsError(true);
       setMessage(err.response?.data?.message || 'Failed to load');
@@ -26,8 +30,10 @@ export default function Reviews() {
     const needsReason = decision !== 'approved';
 
     if (needsReason && text.length < 5) {
-      setIsError(true);
-      setMessage('Please write the reason (at least 5 characters) before rejecting or requesting changes.');
+      setCardMsg({
+        ...cardMsg,
+        [id]: 'Please write a note (at least 5 characters) explaining what is wrong or what must change.',
+      });
       return;
     }
 
@@ -36,13 +42,16 @@ export default function Reviews() {
         decision,
         comments: text || null,
       });
+      setCardMsg({ ...cardMsg, [id]: '' });
+      setComments((c) => ({ ...c, [id]: '' }));
       setIsError(false);
       setMessage(`Version ${decision.replace('_', ' ')}`);
-      setComments((c) => ({ ...c, [id]: '' }));
       load();
     } catch (err) {
-      setIsError(true);
-      setMessage(err.response?.data?.message || 'Review failed');
+      setCardMsg({
+        ...cardMsg,
+        [id]: err.response?.data?.message || 'Review failed',
+      });
     }
   }
 
@@ -82,6 +91,12 @@ export default function Reviews() {
             }}
           />
 
+          {cardMsg[v.id] && (
+            <p className="msg-error" style={{ margin: '0 0 10px' }}>
+              {cardMsg[v.id]}
+            </p>
+          )}
+
           <button className="btn-success" onClick={() => review(v.id, 'approved')}>
             Approve
           </button>{' '}
@@ -91,6 +106,28 @@ export default function Reviews() {
           <button onClick={() => review(v.id, 'changes_requested')}>
             Request changes
           </button>
+          <div style={{ fontSize: 12, color: '#7b8794', marginTop: 8 }}>
+            Reject: the version is not acceptable. Request changes: it needs the
+            corrections described in your note. In both cases the author uploads a new version.
+          </div>
+        </div>
+      ))}
+
+      <h4 style={{ marginTop: 24 }}>Recently reviewed by you</h4>
+      {history.length === 0 && <p>No reviews yet.</p>}
+      {history.map((r) => (
+        <div className="card" key={r.id}>
+          <strong>{r.documentVersion.document.title}</strong> (v
+          {r.documentVersion.versionNumber}){' '}
+          <span className={`badge ${r.decision}`}>
+            {r.decision.replace('_', ' ')}
+          </span>
+          <div style={{ fontSize: 13, color: '#52606d', marginTop: 4 }}>
+            {new Date(r.reviewDate).toLocaleString('en-GB')}
+          </div>
+          {r.comments && (
+            <div style={{ fontSize: 13, marginTop: 4 }}>Note: {r.comments}</div>
+          )}
         </div>
       ))}
     </div>

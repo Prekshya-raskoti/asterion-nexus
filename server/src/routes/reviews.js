@@ -13,6 +13,20 @@ router.get('/pending', authenticate, authorize('reviewer', 'admin'), async (req,
   res.json(versions);
 });
 
+router.get('/mine', authenticate, authorize('reviewer', 'admin'), async (req, res) => {
+  const reviews = await prisma.review.findMany({
+    where: { reviewerId: req.user.id },
+    orderBy: { reviewDate: 'desc' },
+    take: 10,
+    include: {
+      documentVersion: {
+        include: { document: { select: { title: true } } },
+      },
+    },
+  });
+  res.json(reviews);
+});
+
 router.post('/versions/:id/review', authenticate, authorize('reviewer', 'admin'), async (req, res) => {
   const versionId = Number(req.params.id);
   const { decision, comments } = req.body;
@@ -21,7 +35,8 @@ router.post('/versions/:id/review', authenticate, authorize('reviewer', 'admin')
   if (!allowed.includes(decision)) {
     return res.status(400).json({ message: 'Decision must be approved, rejected or changes_requested' });
   }
-    const needsReason = ['rejected', 'changes_requested'].includes(decision);
+
+  const needsReason = ['rejected', 'changes_requested'].includes(decision);
   if (needsReason && (!comments || comments.trim().length < 5)) {
     return res.status(400).json({
       message: 'A reason (at least 5 characters) is required when rejecting or requesting changes',
