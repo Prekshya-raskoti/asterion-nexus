@@ -125,4 +125,23 @@ router.get('/:id/history', authenticate, async (req, res) => {
   });
   res.json(versions);
 });
+
+router.get('/versions/:id/file', authenticate, async (req, res) => {
+  const version = await prisma.documentVersion.findUnique({
+    where: { id: Number(req.params.id) },
+  });
+  if (!version) {
+    return res.status(404).json({ message: 'Version not found' });
+  }
+
+  const filePath = path.join(uploadDir, version.filePath);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({
+      message: 'File is no longer on the server (free hosting storage is temporary)',
+    });
+  }
+
+  res.sendFile(filePath);
+});
+
 module.exports = router;
