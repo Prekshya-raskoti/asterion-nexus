@@ -6,6 +6,7 @@ import Reviews from './pages/Reviews';
 import Booking from './pages/Booking';
 import Exceptions from './pages/Exceptions';
 import Inspections from './pages/Inspections';
+import Users from './pages/Users';
 import ConfirmModal from './components/ConfirmModal';
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
 
   if (!user) return <Login onLogin={setUser} />;
 
+  const isAdmin = user.role === 'admin';
   const canReview = ['reviewer', 'admin'].includes(user.role);
   const canBook = ['manager', 'admin'].includes(user.role);
   const canException = ['engineer', 'manager', 'admin'].includes(user.role);
@@ -54,6 +56,7 @@ export default function App() {
           {canBook && tab('booking', 'Book Specialist')}
           {canException && tab('exceptions', 'Exceptions')}
           {canInspect && tab('inspections', 'Inspections')}
+          {isAdmin && tab('users', 'Manage Users')}
           <button className="btn-danger" onClick={() => setShowLogout(true)}>
             Logout
           </button>
@@ -67,8 +70,10 @@ export default function App() {
         {page === 'booking' && canBook && <Booking />}
         {page === 'exceptions' && canException && <Exceptions user={user} />}
         {page === 'inspections' && canInspect && <Inspections user={user} />}
+        {page === 'users' && isAdmin && <Users currentUser={user} />}
       </div>
-            {showLogout && (
+
+      {showLogout && (
         <ConfirmModal
           title="Log out?"
           message="Are you sure you want to log out of Asterion Nexus?"

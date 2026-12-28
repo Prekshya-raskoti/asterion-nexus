@@ -10,6 +10,7 @@ export default function Documents({ user }) {
   const [documentType, setDocumentType] = useState('Procedure');
   const [file, setFile] = useState(null);
   const [openId, setOpenId] = useState(null);
+  const [newFiles, setNewFiles] = useState({});
 
   const canUpload = ['steward', 'admin'].includes(user.role);
 
@@ -42,7 +43,7 @@ export default function Documents({ user }) {
     try {
       await api.post('/documents', form);
       setIsError(false);
-      setMessage('Document uploaded');
+      setMessage('Document uploaded and sent for review');
       setTitle('');
       setFile(null);
       loadDocuments();
@@ -52,14 +53,20 @@ export default function Documents({ user }) {
     }
   }
 
-  async function uploadNewVersion(documentId, newFile) {
-    if (!newFile) return;
+  async function submitNewVersion(documentId) {
+    const f = newFiles[documentId];
+    if (!f) {
+      setIsError(true);
+      setMessage('Choose a file first');
+      return;
+    }
     const form = new FormData();
-    form.append('file', newFile);
+    form.append('file', f);
     try {
       await api.post(`/documents/${documentId}/versions`, form);
       setIsError(false);
-      setMessage('New version uploaded (pending review)');
+      setMessage('New version submitted for review');
+      setNewFiles({ ...newFiles, [documentId]: null });
       loadDocuments();
     } catch (err) {
       setIsError(true);
@@ -75,7 +82,6 @@ export default function Documents({ user }) {
       const url = window.URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      // file naam ko agadi ko timestamp hataune
       a.download = version.filePath.replace(/^\d+-/, '');
       a.click();
       window.URL.revokeObjectURL(url);
@@ -134,14 +140,44 @@ export default function Documents({ user }) {
 
       {documents.map((d) => {
         const latest = d.versions[0];
+        const lastReview = latest?.reviews?.[0];
         const expanded = openId === d.id;
+        const needsFix = ['changes_requested', 'rejected'].includes(latest?.status);
+
         return (
           <div className="card" key={d.id}>
             <strong>{d.title}</strong>
             <div style={{ fontSize: 13, margin: '4px 0' }}>
               {d.documentType} | Latest version: v{latest?.versionNumber}
             </div>
-            <span className={`badge ${latest?.status}`}>{latest?.status}</span>
+            <span className={`badge ${latest?.status}`}>
+              {latest?.status.replace('_', ' ')}
+            </span>
+
+            {canUpload && needsFix && lastReview && (
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: 10,
+                  borderRadius: 6,
+                  background: '#fdf2e9',
+                  border: '1px solid #e67e22',
+                  fontSize: 13,
+                }}
+              >
+                <strong>
+                  {latest.status === 'rejected' ? 'Rejected' : 'Changes requested'} by{' '}
+                  {lastReview.reviewer?.name}
+                </strong>{' '}
+                on {new Date(lastReview.reviewDate).toLocaleString('en-GB')}
+                <div style={{ marginTop: 4 }}>
+                  Note: {lastReview.comments || 'No note'}
+                </div>
+                <div style={{ marginTop: 4, color: '#52606d' }}>
+                  Fix the issue and submit a corrected version below.
+                </div>
+              </div>
+            )}
 
             <div style={{ marginTop: 10 }}>
               <button onClick={() => setOpenId(expanded ? null : d.id)}>
@@ -164,7 +200,9 @@ export default function Documents({ user }) {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <strong>v{v.versionNumber}</strong>
-                        <span className={`badge ${v.status}`}>{v.status}</span>
+                        <span className={`badge ${v.status}`}>
+                          {v.status.replace('_', ' ')}
+                        </span>
                         <button onClick={() => download(v)}>Download</button>
                       </div>
 
@@ -178,7 +216,7 @@ export default function Documents({ user }) {
                           {review.decision.replace('_', ' ')} by{' '}
                           <strong>{review.reviewer?.name}</strong> on{' '}
                           {new Date(review.reviewDate).toLocaleString('en-GB')}
-                          {review.comments && <> (comment: {review.comments})</>}
+                          {review.comments && <> (note: {review.comments})</>}
                         </div>
                       ) : (
                         <div style={{ marginTop: 2, color: '#d68910' }}>
@@ -189,14 +227,30 @@ export default function Documents({ user }) {
                   );
                 })}
 
-                {canUpload && (
+                {canUpload && latest?.status === 'pending' && (
+                  <p style={{ fontSize: 13, color: '#d68910', marginTop: 10 }}>
+                    The latest version is waiting for review. You can upload a new
+                    version after the reviewer decides.
+                  </p>
+                )}
+
+                {canUpload && latest?.status !== 'pending' && (
                   <div style={{ marginTop: 10 }}>
-                    <label style={{ fontSize: 13 }}>Upload a new version:</label>
+                    <label style={{ fontSize: 13 }}>
+                      {needsFix
+                        ? 'Submit corrected version:'
+                        : 'Upload a new revision:'}
+                    </label>
                     <input
                       type="file"
-                      onChange={(e) => uploadNewVersion(d.id, e.target.files[0])}
-                      style={{ display: 'block', marginTop: 4 }}
+                      onChange={(e) =>
+                        setNewFiles({ ...newFiles, [d.id]: e.target.files[0] })
+                      }
+                      style={{ display: 'block', margin: '4px 0 8px' }}
                     />
+                    <button onClick={() => submitNewVersion(d.id)}>
+                      Submit for review
+                    </button>
                   </div>
                 )}
               </div>
