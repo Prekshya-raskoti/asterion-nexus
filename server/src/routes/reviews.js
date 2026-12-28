@@ -21,6 +21,12 @@ router.post('/versions/:id/review', authenticate, authorize('reviewer', 'admin')
   if (!allowed.includes(decision)) {
     return res.status(400).json({ message: 'Decision must be approved, rejected or changes_requested' });
   }
+    const needsReason = ['rejected', 'changes_requested'].includes(decision);
+  if (needsReason && (!comments || comments.trim().length < 5)) {
+    return res.status(400).json({
+      message: 'A reason (at least 5 characters) is required when rejecting or requesting changes',
+    });
+  }
 
   const version = await prisma.documentVersion.findUnique({ where: { id: versionId } });
   if (!version) {
