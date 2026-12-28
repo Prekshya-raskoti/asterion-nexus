@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Login from './pages/Login';
+import Home from './pages/Home';
 import Documents from './pages/Documents';
 import Reviews from './pages/Reviews';
 import Booking from './pages/Booking';
@@ -10,11 +11,13 @@ export default function App() {
   const [user, setUser] = useState(
     JSON.parse(localStorage.getItem('user') || 'null')
   );
-  const [page, setPage] = useState('documents');
+  const [page, setPage] = useState('home');
 
   function logout() {
+    if (!window.confirm('Are you sure you want to log out?')) return;
     localStorage.clear();
     setUser(null);
+    setPage('home');
   }
 
   if (!user) return <Login onLogin={setUser} />;
@@ -43,6 +46,7 @@ export default function App() {
           {user.name} ({user.role})
         </div>
         <div className="nav-buttons">
+          {tab('home', 'Home')}
           {tab('documents', 'Documents')}
           {canReview && tab('reviews', 'Pending Reviews')}
           {canBook && tab('booking', 'Book Specialist')}
@@ -55,6 +59,7 @@ export default function App() {
       </div>
 
       <div className="container">
+        {page === 'home' && <Home user={user} go={setPage} />}
         {page === 'documents' && <Documents user={user} />}
         {page === 'reviews' && canReview && <Reviews />}
         {page === 'booking' && canBook && <Booking />}
