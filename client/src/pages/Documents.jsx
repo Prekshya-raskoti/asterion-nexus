@@ -130,10 +130,13 @@ export default function Documents({ user }) {
       {documents.length === 0 && (
         <div className="card">
           <p style={{ margin: 0 }}>
-            No documents yet.
-            {canUpload
-              ? ' Use the form above to upload the first one.'
-              : ' A Knowledge Steward uploads documents here.'}
+            {search
+              ? `No documents match "${search}".`
+              : 'No documents yet.'}
+            {!search &&
+              (canUpload
+                ? ' Use the form above to upload the first one.'
+                : ' A Knowledge Steward uploads documents here.')}
           </p>
         </div>
       )}

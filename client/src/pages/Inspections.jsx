@@ -25,7 +25,7 @@ export default function Inspections({ user }) {
   }
 
   async function saveRecord() {
-    if (!procedureVersionId || !inspectionDate || !findings) {
+    if (!procedureVersionId || !inspectionDate || findings.trim().length < 3) {
       setIsError(true);
       setMessage('Procedure, date and findings are required');
       return;
@@ -58,7 +58,7 @@ export default function Inspections({ user }) {
     try {
       await api.post(`/inspections/${lastId}/evidence`, form);
       setIsError(false);
-      setMessage('Evidence uploaded');
+      setMessage(`Evidence uploaded to inspection #${lastId}`);
       setFile(null);
     } catch (err) {
       fail(err, 'Upload failed');
@@ -66,7 +66,11 @@ export default function Inspections({ user }) {
   }
 
   async function view() {
-    if (!viewId) return;
+    if (!viewId) {
+      setIsError(true);
+      setMessage('Enter an inspection ID');
+      return;
+    }
     try {
       const res = await api.get(`/inspections/${viewId}`);
       setRecord(res.data);
@@ -85,41 +89,50 @@ export default function Inspections({ user }) {
       {canRecord && (
         <div className="card">
           <h4 style={{ marginTop: 0 }}>Record inspection</h4>
-          <select
-            value={procedureVersionId}
-            onChange={(e) => setProcedureVersionId(e.target.value)}
-            style={{ display: 'block', marginBottom: 8 }}
-          >
-            <option value="">Please select an approved procedure</option>
-            {procedures.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} ({p.location})
-              </option>
-            ))}
-          </select>
-          <input
-            type="date"
-            value={inspectionDate}
-            onChange={(e) => setInspectionDate(e.target.value)}
-            style={{ display: 'block', marginBottom: 8 }}
-          />
-          <input
-            placeholder="Findings"
-            value={findings}
-            onChange={(e) => setFindings(e.target.value)}
-            style={{ display: 'block', marginBottom: 8, width: '100%' }}
-          />
-          <button onClick={saveRecord}>Save inspection</button>
-
-          {lastId && (
-            <div style={{ marginTop: 14 }}>
+          {procedures.length === 0 ? (
+            <p style={{ margin: 0 }}>
+              There are no approved procedures yet. An inspection must use an
+              approved procedure version, so ask a Knowledge Steward to create one.
+            </p>
+          ) : (
+            <>
+              <select
+                value={procedureVersionId}
+                onChange={(e) => setProcedureVersionId(e.target.value)}
+                style={{ display: 'block', marginBottom: 8 }}
+              >
+                <option value="">Select approved procedure</option>
+                {procedures.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.location})
+                  </option>
+                ))}
+              </select>
               <input
-                type="file"
-                onChange={(e) => setFile(e.target.files[0])}
+                type="date"
+                value={inspectionDate}
+                onChange={(e) => setInspectionDate(e.target.value)}
                 style={{ display: 'block', marginBottom: 8 }}
               />
-              <button onClick={uploadEvidence}>Upload evidence</button>
-            </div>
+              <input
+                placeholder="Findings"
+                value={findings}
+                onChange={(e) => setFindings(e.target.value)}
+                style={{ display: 'block', marginBottom: 8, width: '100%' }}
+              />
+              <button onClick={saveRecord}>Save inspection</button>
+
+              {lastId && (
+                <div style={{ marginTop: 14 }}>
+                  <input
+                    type="file"
+                    onChange={(e) => setFile(e.target.files[0])}
+                    style={{ display: 'block', marginBottom: 8 }}
+                  />
+                  <button onClick={uploadEvidence}>Upload evidence</button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -141,7 +154,10 @@ export default function Inspections({ user }) {
             <div><strong>Date:</strong> {record.inspectionDate.slice(0, 10)}</div>
             <div><strong>Recorded by:</strong> {record.recordedBy.name}</div>
             <div><strong>Procedure used:</strong> {record.procedureVersion.name}</div>
-            <div><strong>Evidence files:</strong> {record.evidence.length}</div>
+            <div>
+              <strong>Evidence files:</strong>{' '}
+              {record.evidence.length === 0 ? 'None uploaded (missing)' : record.evidence.length}
+            </div>
           </div>
         )}
       </div>

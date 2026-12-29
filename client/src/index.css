@@ -188,3 +188,55 @@ select {
   background: #e4e7eb;
   color: var(--text);
 }
+
+/* Radio ra checkbox ko width 100% hunu hudaina (mobile rule le bigarcha) */
+input[type='radio'],
+input[type='checkbox'] {
+  width: auto;
+  margin-bottom: 0;
+}
+
+textarea {
+  max-width: 100%;
+}
+
+/* Lamo email/text le card bahira nafutos */
+.card {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .navbar h2 {
+    font-size: 16px;
+  }
+
+
+  button,
+  select,
+  input {
+    min-height: 40px;
+  }
+
+  .nav-buttons button {
+    flex: 1 1 auto;
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  select {
+    width: 100%;
+  }
+
+  h3 {
+    font-size: 18px;
+  }
+
+  input[type='datetime-local'],
+  input[type='date'] {
+    width: 100%;
+  }
+}
