@@ -37,6 +37,45 @@ const fmtDate = (d) =>
   new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDateTime = (d) => new Date(d).toLocaleString('en-GB');
 
+const DECISION_LABEL = {
+  approved: 'Approved',
+  rejected: 'Rejected',
+  changes_requested: 'Changes requested',
+};
+const DECISION_DOT = {
+  approved: 'green',
+  rejected: 'red',
+  changes_requested: 'purple',
+};
+
+// Document ko pura history samaya anusar banaune
+function buildTimeline(doc) {
+  const events = [];
+  const versions = [...doc.versions].sort((a, b) => a.versionNumber - b.versionNumber);
+
+  versions.forEach((v) => {
+    events.push({ time: v.createdAt, kind: 'upload', version: v });
+
+    const reviews = [...(v.reviews || [])].sort(
+      (a, b) => new Date(a.reviewDate) - new Date(b.reviewDate)
+    );
+    reviews.forEach((r) => {
+      events.push({ time: r.reviewDate, kind: 'review', version: v, review: r });
+    });
+
+    if (v.status === 'withdrawn') {
+      const last = reviews[reviews.length - 1];
+      events.push({ time: last ? last.reviewDate : v.createdAt, kind: 'withdrawn', version: v });
+    }
+    if (v.status === 'pending') {
+      events.push({ time: v.createdAt, kind: 'waiting', version: v });
+    }
+  });
+
+  // sort stable cha, tesaile same samay ma banayeko order rahancha
+  return events.sort((a, b) => new Date(a.time) - new Date(b.time));
+}
+
 export default function Documents({ user, initialStatus }) {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -287,6 +326,7 @@ export default function Documents({ user, initialStatus }) {
         const lastReview = latest.reviews?.[0];
         const expanded = openId === d.id;
         const needsFix = ['changes_requested', 'rejected'].includes(latest.status);
+        const timeline = expanded ? buildTimeline(d) : [];
 
         return (
           <div className="card doc-card" key={d.id}>
@@ -295,6 +335,7 @@ export default function Documents({ user, initialStatus }) {
                 <div className="doc-title">{d.title}</div>
                 <div className="doc-meta">
                   {d.documentType} | v{latest.versionNumber} | {fmtDate(latest.createdAt)}
+                  {d.versions.length > 1 && ` | ${d.versions.length} versions`}
                   {canUpload && needsFix && (
                     <span className="action-needed"> | Action needed</span>
                   )}
@@ -370,36 +411,67 @@ export default function Documents({ user, initialStatus }) {
                   </div>
                 )}
 
-                <div style={{ fontSize: 13, fontWeight: 600, margin: '10px 0 2px' }}>
-                  Version history
+                <div style={{ fontSize: 13, fontWeight: 600, margin: '14px 0 8px' }}>
+                  Full history
                 </div>
-                {d.versions.map((v) => {
-                  const review = v.reviews?.[0];
-                  return (
-                    <div
-                      key={v.id}
-                      style={{ padding: '8px 0', borderTop: '1px solid #e4e7eb', fontSize: 13 }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <strong>v{v.versionNumber}</strong>
-                        <span className={`badge ${v.status}`}>{v.status.replace('_', ' ')}</span>
-                        <button onClick={() => download(v)}>Download</button>
-                      </div>
-                      <div style={{ color: '#52606d', marginTop: 4 }}>
-                        Uploaded by {v.createdBy?.name} on {fmtDateTime(v.createdAt)}
-                      </div>
-                      {review ? (
-                        <div style={{ marginTop: 2 }}>
-                          {review.decision.replace('_', ' ')} by{' '}
-                          <strong>{review.reviewer?.name}</strong> on {fmtDateTime(review.reviewDate)}
-                          {review.comments && <> (note: {review.comments})</>}
+                <div className="timeline">
+                  {timeline.map((e, i) => {
+                    if (e.kind === 'upload') {
+                      return (
+                        <div className="tl-item" key={i}>
+                          <span className="tl-dot" />
+                          <div className="tl-title">
+                            v{e.version.versionNumber} uploaded by {e.version.createdBy?.name}
+                          </div>
+                          <div className="tl-time">
+                            {fmtDateTime(e.time)}{' '}
+                            <button
+                              style={{ padding: '2px 8px', fontSize: 12, marginLeft: 6 }}
+                              onClick={() => download(e.version)}
+                            >
+                              Download v{e.version.versionNumber}
+                            </button>
+                          </div>
                         </div>
-                      ) : (
-                        <div style={{ marginTop: 2, color: '#d68910' }}>Waiting for review</div>
-                      )}
-                    </div>
-                  );
-                })}
+                      );
+                    }
+                    if (e.kind === 'review') {
+                      const r = e.review;
+                      return (
+                        <div className="tl-item" key={i}>
+                          <span className={`tl-dot ${DECISION_DOT[r.decision] || ''}`} />
+                          <div className="tl-title">
+                            {DECISION_LABEL[r.decision] || r.decision} by {r.reviewer?.name}
+                            <span style={{ fontWeight: 400, color: '#7b8794' }}>
+                              {' '}
+                              (v{e.version.versionNumber})
+                            </span>
+                          </div>
+                          <div className="tl-time">{fmtDateTime(e.time)}</div>
+                          {r.comments && <div className="tl-note">Note: {r.comments}</div>}
+                        </div>
+                      );
+                    }
+                    if (e.kind === 'withdrawn') {
+                      return (
+                        <div className="tl-item" key={i}>
+                          <span className="tl-dot gray" />
+                          <div className="tl-title">
+                            v{e.version.versionNumber} withdrawn by the steward
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="tl-item" key={i}>
+                        <span className="tl-dot orange" />
+                        <div className="tl-title" style={{ color: '#d68910' }}>
+                          v{e.version.versionNumber} is waiting for review
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
