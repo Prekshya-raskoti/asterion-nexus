@@ -31,12 +31,18 @@ export default function Booking() {
     search();
   }, []);
 
-  const selected = specialists.find((s) => s.id === selectedId);
+  function toggle(id) {
+    // arko specialist select garda purano message ra date hataune
+    setMessage('');
+    setStartTime('');
+    setEndTime('');
+    setSelectedId(selectedId === id ? null : id);
+  }
 
   async function book() {
     if (!selectedId || !startTime || !endTime) {
       setIsError(true);
-      setMessage('Select a specialist, start and end time');
+      setMessage('Select start and end time');
       return;
     }
     if (new Date(startTime) >= new Date(endTime)) {
@@ -90,6 +96,11 @@ export default function Booking() {
         </div>
       )}
 
+      {/* Specialist load nabhayeko bela matra upar message dekhaune */}
+      {message && specialists.length === 0 && (
+        <p className={isError ? 'msg-error' : 'msg-ok'}>{message}</p>
+      )}
+
       {specialists.map((s) => {
         const isSel = s.id === selectedId;
         return (
@@ -136,32 +147,48 @@ export default function Booking() {
             </div>
 
             <div style={{ marginTop: 10 }}>
-              <button onClick={() => setSelectedId(isSel ? null : s.id)}>
+              <button onClick={() => toggle(s.id)}>
                 {isSel ? 'Deselect' : 'Select'}
               </button>
             </div>
+
+            {/* Booking form select gareko card bhitrai */}
+            {isSel && (
+              <div
+                style={{
+                  marginTop: 12,
+                  paddingTop: 12,
+                  borderTop: '1px solid #cbd2d9',
+                }}
+              >
+                <strong>Book {s.name}</strong>
+                <div style={{ margin: '10px 0 4px', fontSize: 13 }}>Start</div>
+                <input
+                  type="datetime-local"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                />
+                <div style={{ margin: '10px 0 4px', fontSize: 13 }}>End</div>
+                <input
+                  type="datetime-local"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                />
+                <div style={{ marginTop: 12 }}>
+                  <button className="btn-success" onClick={book}>
+                    Book specialist
+                  </button>
+                </div>
+                {message && (
+                  <p className={isError ? 'msg-error' : 'msg-ok'} style={{ marginBottom: 0 }}>
+                    {message}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         );
       })}
-
-      {selected && (
-        <div className="card">
-          <h4 style={{ marginTop: 0 }}>Book {selected.name}</h4>
-          <label>
-            Start: <input type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-          </label>
-          <br />
-          <br />
-          <label>
-            End: <input type="datetime-local" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
-          </label>
-          <br />
-          <br />
-          <button onClick={book}>Book specialist</button>
-        </div>
-      )}
-
-      {message && <p className={isError ? 'msg-error' : 'msg-ok'}>{message}</p>}
     </div>
   );
 }
