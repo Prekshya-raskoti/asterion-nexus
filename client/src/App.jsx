@@ -11,6 +11,7 @@ import Users from './pages/Users';
 import Notifications from './pages/Notifications';
 import AuditLog from './pages/AuditLog';
 import ConfirmModal from './components/ConfirmModal';
+import MyProfile from './pages/MyProfile';
 
 export default function App() {
   const [user, setUser] = useState(
@@ -39,6 +40,7 @@ export default function App() {
   if (!user) return <Login onLogin={setUser} />;
 
   const isAdmin = user.role === 'admin';
+  const isSpecialist = user.role === 'specialist';
   const canReview = ['reviewer', 'admin'].includes(user.role);
   const canBook = ['manager', 'admin'].includes(user.role);
   const canException = ['engineer', 'manager', 'admin'].includes(user.role);
@@ -70,6 +72,7 @@ export default function App() {
           {canException && tab('exceptions', 'Exceptions')}
           {canInspect && tab('inspections', 'Inspections')}
           {tab('notifications', unread > 0 ? `Notifications (${unread})` : 'Notifications')}
+          {isSpecialist && tab('profile', 'My Profile')}
           {isAdmin && tab('users', 'Manage Users')}
           {isAdmin && tab('audit', 'Audit Log')}
           <button className="btn-danger" onClick={() => setShowLogout(true)}>
@@ -86,6 +89,7 @@ export default function App() {
         {page === 'exceptions' && canException && <Exceptions user={user} />}
         {page === 'inspections' && canInspect && <Inspections user={user} />}
         {page === 'notifications' && <Notifications onChange={() => setUnread(0)} />}
+        {page === 'profile' && isSpecialist && <MyProfile />}
         {page === 'users' && isAdmin && <Users currentUser={user} />}
         {page === 'audit' && isAdmin && <AuditLog />}
       </div>

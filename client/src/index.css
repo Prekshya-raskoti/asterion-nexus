@@ -240,3 +240,8 @@ textarea {
     width: 100%;
   }
 }
+
+.selectable { border: 2px solid transparent; }
+.selectable.selected { border-color: var(--accent); background: #f0f7ff; }
+.slot { font-size: 13px; margin: 2px 0; }
+.tag-expired { color: var(--danger); font-weight: 600; }

@@ -21,7 +21,11 @@ const ROLE_INFO = {
   },
   specialist: {
     title: 'Specialist',
-    can: ['View documents', 'Your qualifications are used when you are booked'],
+        can: [
+      'View documents',
+      'Keep your qualifications and availability up to date in My Profile',
+      'Managers can only book you when your qualifications are valid and you are available',
+    ],
   },
   client: {
     title: 'Client Representative',
