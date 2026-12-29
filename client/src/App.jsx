@@ -18,10 +18,17 @@ export default function App() {
     JSON.parse(localStorage.getItem('user') || 'null')
   );
   const [page, setPage] = useState('home');
+  const [pageFilter, setPageFilter] = useState(null);
   const [showLogout, setShowLogout] = useState(false);
   const [unread, setUnread] = useState(0);
   const [toast, setToast] = useState('');
   const lastUnread = useRef(null);
+
+  // Page kholne, sath ma filter pani pathauna sakne
+  function goTo(name, filter) {
+    setPage(name);
+    setPageFilter(filter || null);
+  }
 
   async function refreshUnread() {
     try {
@@ -39,7 +46,6 @@ export default function App() {
     }
   }
 
-  // Login pachhi ra pratyek 30 second ma notification check
   useEffect(() => {
     if (!user) return;
     refreshUnread();
@@ -47,7 +53,6 @@ export default function App() {
     return () => clearInterval(timer);
   }, [user, page]);
 
-  // Popup 6 second pachhi afai hatchha
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(''), 6000);
@@ -57,7 +62,7 @@ export default function App() {
   function logout() {
     localStorage.clear();
     setUser(null);
-    setPage('home');
+    goTo('home');
     setUnread(0);
     setToast('');
     lastUnread.current = null;
@@ -77,7 +82,7 @@ export default function App() {
     return (
       <button
         className={page === name ? 'active' : ''}
-        onClick={() => setPage(name)}
+        onClick={() => goTo(name)}
       >
         {label}
         {badge > 0 && <span className="nav-badge">{badge > 9 ? '9+' : badge}</span>}
@@ -113,7 +118,7 @@ export default function App() {
         <div
           className="toast"
           onClick={() => {
-            setPage('notifications');
+            goTo('notifications');
             setToast('');
           }}
         >
@@ -134,8 +139,10 @@ export default function App() {
       )}
 
       <div className="container">
-        {page === 'home' && <Home user={user} go={setPage} unread={unread} />}
-        {page === 'documents' && <Documents user={user} />}
+        {page === 'home' && <Home user={user} go={goTo} unread={unread} />}
+        {page === 'documents' && (
+          <Documents key={pageFilter || 'all'} user={user} initialStatus={pageFilter} />
+        )}
         {page === 'reviews' && canReview && <Reviews />}
         {page === 'booking' && canBook && <Booking />}
         {page === 'exceptions' && canException && <Exceptions user={user} />}

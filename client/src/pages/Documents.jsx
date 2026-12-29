@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import api from '../api/api';
+import ConfirmModal from '../components/ConfirmModal';
 
 const PAGE_SIZE = 8;
 
@@ -12,11 +13,13 @@ const DATE_OPTIONS = [
 ];
 
 const STATUS_OPTIONS = [
-  { value: 'all', label: 'All status' },
+  { value: 'all', label: 'All statuses' },
+  { value: 'needs_action', label: 'Needs action' },
   { value: 'pending', label: 'Pending' },
   { value: 'approved', label: 'Approved' },
   { value: 'changes_requested', label: 'Changes requested' },
   { value: 'rejected', label: 'Rejected' },
+  { value: 'withdrawn', label: 'Withdrawn' },
 ];
 
 function cutoffDate(value) {
@@ -34,11 +37,11 @@ const fmtDate = (d) =>
   new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtDateTime = (d) => new Date(d).toLocaleString('en-GB');
 
-export default function Documents({ user }) {
+export default function Documents({ user, initialStatus }) {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('all');
+  const [status, setStatus] = useState(initialStatus || 'all');
   const [dateRange, setDateRange] = useState('all');
   const [limit, setLimit] = useState(PAGE_SIZE);
 
@@ -52,6 +55,7 @@ export default function Documents({ user }) {
 
   const [openId, setOpenId] = useState(null);
   const [newFiles, setNewFiles] = useState({});
+  const [withdrawTarget, setWithdrawTarget] = useState(null);
 
   const canUpload = ['steward', 'admin'].includes(user.role);
 
@@ -109,12 +113,26 @@ export default function Documents({ user }) {
     try {
       await api.post(`/documents/${documentId}/versions`, form);
       setIsError(false);
-      setMessage('New version submitted for review');
+      setMessage('Corrected version submitted for review');
       setNewFiles({ ...newFiles, [documentId]: null });
       loadDocuments();
     } catch (err) {
       setIsError(true);
       setMessage(err.response?.data?.message || 'Version upload failed');
+    }
+  }
+
+  async function withdraw() {
+    const v = withdrawTarget;
+    setWithdrawTarget(null);
+    try {
+      await api.patch(`/documents/versions/${v.id}/withdraw`);
+      setIsError(false);
+      setMessage('Document withdrawn. Find it later with the "Withdrawn" status filter.');
+      loadDocuments();
+    } catch (err) {
+      setIsError(true);
+      setMessage(err.response?.data?.message || 'Could not withdraw');
     }
   }
 
@@ -141,7 +159,15 @@ export default function Documents({ user }) {
       const latest = d.versions[0];
       if (!latest) return false;
       if (search && !d.title.toLowerCase().includes(search.toLowerCase())) return false;
-      if (status !== 'all' && latest.status !== status) return false;
+
+      if (status === 'all') {
+        if (latest.status === 'withdrawn') return false;
+      } else if (status === 'needs_action') {
+        if (!['changes_requested', 'rejected'].includes(latest.status)) return false;
+      } else if (latest.status !== status) {
+        return false;
+      }
+
       if (cutoff && new Date(latest.createdAt) < cutoff) return false;
       return true;
     })
@@ -273,6 +299,9 @@ export default function Documents({ user }) {
                     <span className="action-needed"> | Action needed</span>
                   )}
                 </div>
+                {canUpload && needsFix && lastReview?.comments && (
+                  <div className="doc-note">Reviewer note: {lastReview.comments}</div>
+                )}
               </div>
               <div className="doc-right">
                 <span className={`badge ${latest.status}`}>
@@ -301,9 +330,43 @@ export default function Documents({ user }) {
                     </strong>{' '}
                     on {fmtDateTime(lastReview.reviewDate)}
                     <div style={{ marginTop: 4 }}>Note: {lastReview.comments || 'No note'}</div>
-                    <div style={{ marginTop: 4, color: '#52606d' }}>
-                      Fix the issue and submit a corrected version below.
+                  </div>
+                )}
+
+                {canUpload && latest.status === 'pending' && (
+                  <p style={{ fontSize: 13, color: '#d68910', margin: '10px 0' }}>
+                    The latest version is waiting for review. You can upload a new version
+                    after the reviewer decides.
+                  </p>
+                )}
+
+                {canUpload && latest.status !== 'pending' && (
+                  <div
+                    style={{
+                      margin: '10px 0',
+                      padding: 10,
+                      border: '1px dashed #cbd2d9',
+                      borderRadius: 6,
+                    }}
+                  >
+                    <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
+                      {needsFix
+                        ? 'Fix the issue and submit a corrected version'
+                        : latest.status === 'withdrawn'
+                        ? 'Reopen with a new version'
+                        : 'Upload a new revision'}
                     </div>
+                    <input
+                      type="file"
+                      onChange={(e) => setNewFiles({ ...newFiles, [d.id]: e.target.files[0] })}
+                      style={{ display: 'block', margin: '4px 0 8px' }}
+                    />
+                    <button onClick={() => submitNewVersion(d.id)}>Submit for review</button>{' '}
+                    {needsFix && (
+                      <button className="btn-secondary" onClick={() => setWithdrawTarget(latest)}>
+                        Withdraw document
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -337,27 +400,6 @@ export default function Documents({ user }) {
                     </div>
                   );
                 })}
-
-                {canUpload && latest.status === 'pending' && (
-                  <p style={{ fontSize: 13, color: '#d68910', marginTop: 10 }}>
-                    The latest version is waiting for review. You can upload a new version
-                    after the reviewer decides.
-                  </p>
-                )}
-
-                {canUpload && latest.status !== 'pending' && (
-                  <div style={{ marginTop: 10 }}>
-                    <label style={{ fontSize: 13 }}>
-                      {needsFix ? 'Submit corrected version:' : 'Upload a new revision:'}
-                    </label>
-                    <input
-                      type="file"
-                      onChange={(e) => setNewFiles({ ...newFiles, [d.id]: e.target.files[0] })}
-                      style={{ display: 'block', margin: '4px 0 8px' }}
-                    />
-                    <button onClick={() => submitNewVersion(d.id)}>Submit for review</button>
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -370,6 +412,16 @@ export default function Documents({ user }) {
             Show more ({filtered.length - limit} remaining)
           </button>
         </div>
+      )}
+
+      {withdrawTarget && (
+        <ConfirmModal
+          title="Withdraw this document?"
+          message="It will be hidden from the main list and no longer counted as needing action. The review history is kept, and you can reopen it later with a new version."
+          confirmText="Withdraw"
+          onConfirm={withdraw}
+          onCancel={() => setWithdrawTarget(null)}
+        />
       )}
     </div>
   );

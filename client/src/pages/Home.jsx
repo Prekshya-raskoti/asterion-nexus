@@ -72,13 +72,18 @@ export default function Home({ user, go, unread }) {
 
       const docs = await get('/documents');
       if (docs) {
-        const latest = docs.map((d) => d.versions[0]).filter(Boolean);
-        s.push({ label: 'Documents', value: docs.length, page: 'documents' });
+        // withdrawn document ganne haina
+        const latest = docs
+          .map((d) => d.versions[0])
+          .filter((v) => v && v.status !== 'withdrawn');
+
+        s.push({ label: 'Documents', value: latest.length, page: 'documents' });
         s.push({
           label: 'Approved',
           value: latest.filter((v) => v.status === 'approved').length,
           tone: 'good',
           page: 'documents',
+          filter: 'approved',
         });
         if (role === 'steward' || role === 'admin') {
           s.push({
@@ -86,12 +91,14 @@ export default function Home({ user, go, unread }) {
             value: latest.filter((v) => ['changes_requested', 'rejected'].includes(v.status)).length,
             tone: 'danger',
             page: 'documents',
+            filter: 'needs_action',
           });
           s.push({
             label: 'Waiting for review',
             value: latest.filter((v) => v.status === 'pending').length,
             tone: 'warn',
             page: 'documents',
+            filter: 'pending',
           });
         }
       }
@@ -173,7 +180,7 @@ export default function Home({ user, go, unread }) {
           <div
             key={st.label}
             className={`stat ${st.tone || ''}`}
-            onClick={() => go(st.page)}
+            onClick={() => go(st.page, st.filter)}
           >
             <div className="num">{st.value}</div>
             <div className="lbl">{st.label}</div>

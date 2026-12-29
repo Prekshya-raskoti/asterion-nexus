@@ -167,4 +167,43 @@ router.get('/:id/history', authenticate, async (req, res) => {
   res.json(versions);
 });
 
+router.patch('/versions/:id/withdraw', authenticate, authorize('steward', 'admin'), async (req, res) => {
+  const id = Number(req.params.id);
+
+  const version = await prisma.documentVersion.findUnique({
+    where: { id },
+    include: {
+      document: {
+        include: { versions: { orderBy: { versionNumber: 'desc' }, take: 1 } },
+      },
+    },
+  });
+  if (!version) {
+    return res.status(404).json({ message: 'Version not found' });
+  }
+  if (version.document.versions[0].id !== version.id) {
+    return res.status(400).json({ message: 'Only the latest version can be withdrawn' });
+  }
+  if (!['rejected', 'changes_requested'].includes(version.status)) {
+    return res.status(400).json({
+      message: 'Only a rejected version, or one with requested changes, can be withdrawn',
+    });
+  }
+
+  await prisma.$transaction([
+    prisma.documentVersion.update({ where: { id }, data: { status: 'withdrawn' } }),
+    prisma.auditLog.create({
+      data: {
+        action: 'VERSION_WITHDRAWN',
+        entity: 'DocumentVersion',
+        entityId: id,
+        details: `Withdrawn: ${version.document.title} v${version.versionNumber} (was ${version.status})`,
+        userId: req.user.id,
+      },
+    }),
+  ]);
+
+  res.json({ message: 'Document withdrawn' });
+});
+
 module.exports = router;
