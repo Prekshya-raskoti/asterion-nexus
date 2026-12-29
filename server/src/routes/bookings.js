@@ -4,15 +4,6 @@ const { authenticate, authorize } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.get('/specialists', authenticate, async (req, res) => {
-  const { skill } = req.query;
-  const specialists = await prisma.specialist.findMany({
-    where: skill ? { expertise: { contains: skill } } : {},
-    include: { qualifications: true },
-  });
-  res.json(specialists);
-});
-
 router.post('/', authenticate, authorize('manager', 'admin'), async (req, res) => {
   const { specialistId, projectId, startTime, endTime } = req.body;
 
@@ -47,6 +38,19 @@ router.post('/', authenticate, authorize('manager', 'admin'), async (req, res) =
           'Qualification expired or not valid for the whole booking period: ' +
             (invalid.map((q) => q.name).join(', ') || 'none on file')
         );
+        err.status = 400;
+        throw err;
+      }
+
+      const slot = await tx.availability.findFirst({
+        where: {
+          specialistId: Number(specialistId),
+          startTime: { lte: start },
+          endTime: { gte: end },
+        },
+      });
+      if (!slot) {
+        const err = new Error('The specialist has not marked this whole period as available');
         err.status = 400;
         throw err;
       }
@@ -93,7 +97,6 @@ router.post('/', authenticate, authorize('manager', 'admin'), async (req, res) =
     res.status(err.status || 500).json({ message: err.message });
   }
 });
-
 
 router.delete('/:id', authenticate, authorize('manager', 'admin'), async (req, res) => {
   const id = Number(req.params.id);

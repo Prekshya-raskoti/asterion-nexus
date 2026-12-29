@@ -14,6 +14,7 @@ model User {
   password  String
   role      String
   createdAt DateTime @default(now())
+  specialistProfile Specialist? @relation("SpecialistProfile")
   inspectionsRecorded InspectionRecord[] @relation("InspectionsRecorded")
   auditLogs           AuditLog[]         @relation("AuditByUser")
   bookingsMade Booking[] @relation("BookingsMade")
@@ -105,6 +106,8 @@ model Specialist {
   name           String
   expertise      String
   createdAt      DateTime        @default(now())
+  userId Int?  @unique
+  user   User? @relation("SpecialistProfile", fields: [userId], references: [id])
   qualifications Qualification[]
   availabilities Availability[]
   bookings       Booking[]
