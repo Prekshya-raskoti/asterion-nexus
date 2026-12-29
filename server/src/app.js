@@ -15,6 +15,7 @@ app.use('/api/documents', require('./routes/documents'));
 app.use('/api/reviews', require('./routes/reviews'));
 app.use('/api/exceptions', require('./routes/exceptions'));
 app.use('/api/bookings', require('./routes/bookings'));
+app.use('/api/specialists', require('./routes/specialists'));
 app.use('/api/inspections', require('./routes/inspections'));
 app.use('/api/procedures', require('./routes/procedures'));
 app.use('/api/users', require('./routes/users'));
