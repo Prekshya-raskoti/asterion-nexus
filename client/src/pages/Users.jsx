@@ -9,6 +9,7 @@ export default function Users({ currentUser }) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('engineer');
   const [password, setPassword] = useState('');
+  const [expertise, setExpertise] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [resetFor, setResetFor] = useState(null);
   const [newPassword, setNewPassword] = useState('');
@@ -40,11 +41,12 @@ export default function Users({ currentUser }) {
 
   async function createUser() {
     try {
-      await api.post('/users', { name, email, role, password });
+      await api.post('/users', { name, email, role, password, expertise });
       ok(`User ${email} created`);
       setName('');
       setEmail('');
       setPassword('');
+      setExpertise('');
       load();
     } catch (err) {
       fail(err, 'Could not create user');
@@ -103,6 +105,16 @@ export default function Users({ currentUser }) {
             </option>
           ))}
         </select>
+
+        {role === 'specialist' && (
+          <input
+            placeholder="Expertise (e.g. Bridge Inspection)"
+            value={expertise}
+            onChange={(e) => setExpertise(e.target.value)}
+            style={{ display: 'block', marginBottom: 8, width: '100%' }}
+          />
+        )}
+
         <div className="pw-wrap" style={{ marginBottom: 8 }}>
           <input
             type={showPassword ? 'text' : 'password'}

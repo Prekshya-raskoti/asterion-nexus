@@ -18,7 +18,7 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { name, email, role, password } = req.body;
+  const { name, email, role, password, expertise } = req.body;
 
   if (!name || !email || !role || !password) {
     return res.status(400).json({ message: 'Name, email, role and password are required' });
@@ -40,7 +40,16 @@ router.post('/', async (req, res) => {
 
   const hash = await bcrypt.hash(password, 10);
   const user = await prisma.user.create({
-    data: { name, email, role, password: hash },
+    data: {
+      name,
+      email,
+      role,
+      password: hash,
+      specialistProfile:
+        role === 'specialist'
+          ? { create: { name, expertise: (expertise || '').trim() || 'General' } }
+          : undefined,
+    },
     select: { id: true, name: true, email: true, role: true },
   });
 
@@ -71,6 +80,16 @@ router.patch('/:id/role', async (req, res) => {
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) {
     return res.status(404).json({ message: 'User not found' });
+  }
+
+  // Role specialist ma badalyo bhane profile banaune (chaina bhane)
+  if (role === 'specialist') {
+    const profile = await prisma.specialist.findUnique({ where: { userId: id } });
+    if (!profile) {
+      await prisma.specialist.create({
+        data: { name: target.name, expertise: 'General', userId: id },
+      });
+    }
   }
 
   const user = await prisma.user.update({
