@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import api from './api/api';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import Documents from './pages/Documents';
@@ -7,6 +8,8 @@ import Booking from './pages/Booking';
 import Exceptions from './pages/Exceptions';
 import Inspections from './pages/Inspections';
 import Users from './pages/Users';
+import Notifications from './pages/Notifications';
+import AuditLog from './pages/AuditLog';
 import ConfirmModal from './components/ConfirmModal';
 
 export default function App() {
@@ -15,11 +18,21 @@ export default function App() {
   );
   const [page, setPage] = useState('home');
   const [showLogout, setShowLogout] = useState(false);
+  const [unread, setUnread] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    api
+      .get('/notifications')
+      .then((r) => setUnread(r.data.unread))
+      .catch(() => {});
+  }, [user, page]);
 
   function logout() {
     localStorage.clear();
     setUser(null);
     setPage('home');
+    setUnread(0);
     setShowLogout(false);
   }
 
@@ -56,7 +69,9 @@ export default function App() {
           {canBook && tab('booking', 'Book Specialist')}
           {canException && tab('exceptions', 'Exceptions')}
           {canInspect && tab('inspections', 'Inspections')}
+          {tab('notifications', unread > 0 ? `Notifications (${unread})` : 'Notifications')}
           {isAdmin && tab('users', 'Manage Users')}
+          {isAdmin && tab('audit', 'Audit Log')}
           <button className="btn-danger" onClick={() => setShowLogout(true)}>
             Logout
           </button>
@@ -70,7 +85,9 @@ export default function App() {
         {page === 'booking' && canBook && <Booking />}
         {page === 'exceptions' && canException && <Exceptions user={user} />}
         {page === 'inspections' && canInspect && <Inspections user={user} />}
+        {page === 'notifications' && <Notifications onChange={() => setUnread(0)} />}
         {page === 'users' && isAdmin && <Users currentUser={user} />}
+        {page === 'audit' && isAdmin && <AuditLog />}
       </div>
 
       {showLogout && (

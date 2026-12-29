@@ -21,6 +21,7 @@ model User {
   exceptionsRequested ExceptionRequest[] @relation("ExceptionsRequested")
   exceptionsDecided   ExceptionRequest[] @relation("ExceptionsDecided")
   versions  DocumentVersion[]
+  notifications Notification[] @relation("NotificationsReceived")
 }
 
 model Project {
@@ -173,4 +174,13 @@ model AuditLog {
   timestamp DateTime @default(now())
   userId    Int?
   user      User?    @relation("AuditByUser", fields: [userId], references: [id])
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  userId    Int
+  user      User     @relation("NotificationsReceived", fields: [userId], references: [id])
 }

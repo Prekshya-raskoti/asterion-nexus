@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const prisma = require('../lib/prisma');
 const { authenticate, authorize } = require('../middleware/auth');
+const { notifyRole } = require('../lib/notify');
 
 const router = express.Router();
 
@@ -55,6 +56,7 @@ router.post(
       },
     });
 
+    await notifyRole('reviewer', `New document "${title}" (v1) is waiting for review`);
     res.status(201).json(document);
   }
 );
@@ -150,7 +152,7 @@ router.post(
         userId: req.user.id,
       },
     });
-
+    await notifyRole('reviewer', `Version v${nextNumber} of "${document.title}" is waiting for review`);
     res.status(201).json(version);
   }
 );

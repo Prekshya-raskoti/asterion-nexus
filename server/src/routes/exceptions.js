@@ -1,9 +1,9 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { authenticate, authorize } = require('../middleware/auth');
+const { notify, notifyRole } = require('../lib/notify');
 
 const router = express.Router();
-
 
 router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) => {
   const { reason, projectId, procedureVersionId } = req.body;
@@ -21,7 +21,6 @@ router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) 
   if (procedure.approvalStatus !== 'approved') {
     return res.status(400).json({ message: 'Exceptions can only be requested for approved procedures' });
   }
-
 
   const duplicate = await prisma.exceptionRequest.findFirst({
     where: {
@@ -53,6 +52,11 @@ router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) 
       userId: req.user.id,
     },
   });
+
+  await notifyRole(
+    'manager',
+    `New exception request #${request.id} for "${procedure.name}" is waiting for your decision. Reason: ${reason}`
+  );
 
   res.status(201).json(request);
 });
@@ -96,6 +100,11 @@ router.patch('/:id/decision', authenticate, authorize('manager', 'admin'), async
       },
     }),
   ]);
+
+  await notify(
+    request.requestedById,
+    `Your exception request #${id} was ${decision}.`
+  );
 
   res.json(updated);
 });

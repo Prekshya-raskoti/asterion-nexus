@@ -1,6 +1,7 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { authenticate, authorize } = require('../middleware/auth');
+const { notify } = require('../lib/notify');
 
 const router = express.Router();
 
@@ -43,7 +44,10 @@ router.post('/versions/:id/review', authenticate, authorize('reviewer', 'admin')
     });
   }
 
-  const version = await prisma.documentVersion.findUnique({ where: { id: versionId } });
+  const version = await prisma.documentVersion.findUnique({
+    where: { id: versionId },
+    include: { document: true },
+  });
   if (!version) {
     return res.status(404).json({ message: 'Version not found' });
   }
@@ -77,6 +81,11 @@ router.post('/versions/:id/review', authenticate, authorize('reviewer', 'admin')
       },
     }),
   ]);
+
+  await notify(
+    version.createdById,
+    `Version v${version.versionNumber} of "${version.document.title}" was ${decision.replace('_', ' ')}${comments ? '. Note: ' + comments : ''}`
+  );
 
   res.status(201).json(review);
 });
