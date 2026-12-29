@@ -1,14 +1,55 @@
 import { useState, useEffect } from 'react';
 import api from '../api/api';
 
+const PAGE_SIZE = 8;
+
+const DATE_OPTIONS = [
+  { value: 'all', label: 'Any time' },
+  { value: 'today', label: 'Today' },
+  { value: '7', label: 'Last 7 days' },
+  { value: '30', label: 'Last 30 days' },
+  { value: '90', label: 'Last 3 months' },
+];
+
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'changes_requested', label: 'Changes requested' },
+  { value: 'rejected', label: 'Rejected' },
+];
+
+function cutoffDate(value) {
+  if (value === 'all') return null;
+  const d = new Date();
+  if (value === 'today') {
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  d.setDate(d.getDate() - Number(value));
+  return d;
+}
+
+const fmtDate = (d) =>
+  new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDateTime = (d) => new Date(d).toLocaleString('en-GB');
+
 export default function Documents({ user }) {
   const [documents, setDocuments] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
+  const [dateRange, setDateRange] = useState('all');
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
+
+  const [showUpload, setShowUpload] = useState(false);
   const [title, setTitle] = useState('');
-  const [documentType, setDocumentType] = useState('Procedure');
+  const [documentType] = useState('Procedure');
   const [file, setFile] = useState(null);
+
   const [openId, setOpenId] = useState(null);
   const [newFiles, setNewFiles] = useState({});
 
@@ -16,11 +57,13 @@ export default function Documents({ user }) {
 
   async function loadDocuments() {
     try {
-      const res = await api.get('/documents', { params: { search } });
+      const res = await api.get('/documents');
       setDocuments(res.data);
     } catch (err) {
       setIsError(true);
       setMessage(err.response?.data?.message || 'Failed to load documents');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -46,6 +89,7 @@ export default function Documents({ user }) {
       setMessage('Document uploaded and sent for review');
       setTitle('');
       setFile(null);
+      setShowUpload(false);
       loadDocuments();
     } catch (err) {
       setIsError(true);
@@ -91,32 +135,51 @@ export default function Documents({ user }) {
     }
   }
 
+  const cutoff = cutoffDate(dateRange);
+  const filtered = documents
+    .filter((d) => {
+      const latest = d.versions[0];
+      if (!latest) return false;
+      if (search && !d.title.toLowerCase().includes(search.toLowerCase())) return false;
+      if (status !== 'all' && latest.status !== status) return false;
+      if (cutoff && new Date(latest.createdAt) < cutoff) return false;
+      return true;
+    })
+    .sort((a, b) => new Date(b.versions[0].createdAt) - new Date(a.versions[0].createdAt));
+
+  const visible = filtered.slice(0, limit);
+  const filtersActive = search || status !== 'all' || dateRange !== 'all';
+
+  function resetFilters() {
+    setSearch('');
+    setStatus('all');
+    setDateRange('all');
+    setLimit(PAGE_SIZE);
+  }
+
   return (
     <div>
-      <h3>Documents</h3>
-
-      <div style={{ marginBottom: 12 }}>
-        <input
-          placeholder="Search by title"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{ marginRight: 8 }}
-        />
-        <button onClick={loadDocuments}>Search</button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <h3 style={{ margin: 0 }}>Documents</h3>
+        {canUpload && (
+          <button onClick={() => setShowUpload(!showUpload)}>
+            {showUpload ? 'Close' : 'Upload new document'}
+          </button>
+        )}
       </div>
 
       {message && (
         <p className={isError ? 'msg-error' : 'msg-ok'}>{message}</p>
       )}
 
-      {canUpload && (
-        <div className="card">
+      {canUpload && showUpload && (
+        <div className="card" style={{ marginTop: 12 }}>
           <h4 style={{ marginTop: 0 }}>Upload new document</h4>
           <input
             placeholder="Title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            style={{ display: 'block', marginBottom: 8 }}
+            style={{ display: 'block', marginBottom: 8, width: '100%' }}
           />
           <input
             type="file"
@@ -127,133 +190,172 @@ export default function Documents({ user }) {
         </div>
       )}
 
-      {documents.length === 0 && (
+      <div className="filters" style={{ marginTop: 14 }}>
+        <input
+          placeholder="Search by title"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setLimit(PAGE_SIZE);
+          }}
+        />
+        <select
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setLimit(PAGE_SIZE);
+          }}
+        >
+          {STATUS_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <select
+          value={dateRange}
+          onChange={(e) => {
+            setDateRange(e.target.value);
+            setLimit(PAGE_SIZE);
+          }}
+        >
+          {DATE_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        {filtersActive && (
+          <button className="btn-secondary" onClick={resetFilters}>
+            Clear
+          </button>
+        )}
+      </div>
+
+      {!loading && (
+        <div className="result-count">
+          Showing {visible.length} of {filtered.length} document{filtered.length === 1 ? '' : 's'}
+        </div>
+      )}
+
+      {loading && (
+        <div className="card">
+          <p style={{ margin: 0 }}>Loading... the server may take up to a minute to wake up.</p>
+        </div>
+      )}
+
+      {!loading && filtered.length === 0 && (
         <div className="card">
           <p style={{ margin: 0 }}>
-            {search
-              ? `No documents match "${search}".`
-              : 'No documents yet.'}
-            {!search &&
-              (canUpload
-                ? ' Use the form above to upload the first one.'
-                : ' A Knowledge Steward uploads documents here.')}
+            {filtersActive
+              ? 'No documents match your filters.'
+              : canUpload
+              ? 'No documents yet. Use "Upload new document" to add the first one.'
+              : 'No documents yet. A Knowledge Steward uploads documents here.'}
           </p>
         </div>
       )}
 
-      {documents.map((d) => {
+      {visible.map((d) => {
         const latest = d.versions[0];
-        const lastReview = latest?.reviews?.[0];
+        const lastReview = latest.reviews?.[0];
         const expanded = openId === d.id;
-        const needsFix = ['changes_requested', 'rejected'].includes(latest?.status);
+        const needsFix = ['changes_requested', 'rejected'].includes(latest.status);
 
         return (
-          <div className="card" key={d.id}>
-            <strong>{d.title}</strong>
-            <div style={{ fontSize: 13, margin: '4px 0' }}>
-              {d.documentType} | Latest version: v{latest?.versionNumber}
-            </div>
-            <span className={`badge ${latest?.status}`}>
-              {latest?.status.replace('_', ' ')}
-            </span>
-
-            {canUpload && needsFix && lastReview && (
-              <div
-                style={{
-                  marginTop: 10,
-                  padding: 10,
-                  borderRadius: 6,
-                  background: '#fdf2e9',
-                  border: '1px solid #e67e22',
-                  fontSize: 13,
-                }}
-              >
-                <strong>
-                  {latest.status === 'rejected' ? 'Rejected' : 'Changes requested'} by{' '}
-                  {lastReview.reviewer?.name}
-                </strong>{' '}
-                on {new Date(lastReview.reviewDate).toLocaleString('en-GB')}
-                <div style={{ marginTop: 4 }}>
-                  Note: {lastReview.comments || 'No note'}
-                </div>
-                <div style={{ marginTop: 4, color: '#52606d' }}>
-                  Fix the issue and submit a corrected version below.
+          <div className="card doc-card" key={d.id}>
+            <div className="doc-head" onClick={() => setOpenId(expanded ? null : d.id)}>
+              <div>
+                <div className="doc-title">{d.title}</div>
+                <div className="doc-meta">
+                  {d.documentType} | v{latest.versionNumber} | {fmtDate(latest.createdAt)}
+                  {canUpload && needsFix && (
+                    <span className="action-needed"> | Action needed</span>
+                  )}
                 </div>
               </div>
-            )}
-
-            <div style={{ marginTop: 10 }}>
-              <button onClick={() => setOpenId(expanded ? null : d.id)}>
-                {expanded ? 'Hide versions' : `Show versions (${d.versions.length})`}
-              </button>
+              <div className="doc-right">
+                <span className={`badge ${latest.status}`}>
+                  {latest.status.replace('_', ' ')}
+                </span>
+                <span style={{ color: '#7b8794' }}>{expanded ? '\u25B4' : '\u25BE'}</span>
+              </div>
             </div>
 
             {expanded && (
-              <div style={{ marginTop: 10 }}>
+              <div className="doc-body">
+                {canUpload && needsFix && lastReview && (
+                  <div
+                    style={{
+                      margin: '10px 0',
+                      padding: 10,
+                      borderRadius: 6,
+                      background: '#fdf2e9',
+                      border: '1px solid #e67e22',
+                      fontSize: 13,
+                    }}
+                  >
+                    <strong>
+                      {latest.status === 'rejected' ? 'Rejected' : 'Changes requested'} by{' '}
+                      {lastReview.reviewer?.name}
+                    </strong>{' '}
+                    on {fmtDateTime(lastReview.reviewDate)}
+                    <div style={{ marginTop: 4 }}>Note: {lastReview.comments || 'No note'}</div>
+                    <div style={{ marginTop: 4, color: '#52606d' }}>
+                      Fix the issue and submit a corrected version below.
+                    </div>
+                  </div>
+                )}
+
+                <div style={{ fontSize: 13, fontWeight: 600, margin: '10px 0 2px' }}>
+                  Version history
+                </div>
                 {d.versions.map((v) => {
                   const review = v.reviews?.[0];
                   return (
                     <div
                       key={v.id}
-                      style={{
-                        padding: '8px 0',
-                        borderTop: '1px solid #e4e7eb',
-                        fontSize: 13,
-                      }}
+                      style={{ padding: '8px 0', borderTop: '1px solid #e4e7eb', fontSize: 13 }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <strong>v{v.versionNumber}</strong>
-                        <span className={`badge ${v.status}`}>
-                          {v.status.replace('_', ' ')}
-                        </span>
+                        <span className={`badge ${v.status}`}>{v.status.replace('_', ' ')}</span>
                         <button onClick={() => download(v)}>Download</button>
                       </div>
-
                       <div style={{ color: '#52606d', marginTop: 4 }}>
-                        Uploaded by {v.createdBy?.name} on{' '}
-                        {new Date(v.createdAt).toLocaleString('en-GB')}
+                        Uploaded by {v.createdBy?.name} on {fmtDateTime(v.createdAt)}
                       </div>
-
                       {review ? (
                         <div style={{ marginTop: 2 }}>
                           {review.decision.replace('_', ' ')} by{' '}
-                          <strong>{review.reviewer?.name}</strong> on{' '}
-                          {new Date(review.reviewDate).toLocaleString('en-GB')}
+                          <strong>{review.reviewer?.name}</strong> on {fmtDateTime(review.reviewDate)}
                           {review.comments && <> (note: {review.comments})</>}
                         </div>
                       ) : (
-                        <div style={{ marginTop: 2, color: '#d68910' }}>
-                          Waiting for review
-                        </div>
+                        <div style={{ marginTop: 2, color: '#d68910' }}>Waiting for review</div>
                       )}
                     </div>
                   );
                 })}
 
-                {canUpload && latest?.status === 'pending' && (
+                {canUpload && latest.status === 'pending' && (
                   <p style={{ fontSize: 13, color: '#d68910', marginTop: 10 }}>
-                    The latest version is waiting for review. You can upload a new
-                    version after the reviewer decides.
+                    The latest version is waiting for review. You can upload a new version
+                    after the reviewer decides.
                   </p>
                 )}
 
-                {canUpload && latest?.status !== 'pending' && (
+                {canUpload && latest.status !== 'pending' && (
                   <div style={{ marginTop: 10 }}>
                     <label style={{ fontSize: 13 }}>
-                      {needsFix
-                        ? 'Submit corrected version:'
-                        : 'Upload a new revision:'}
+                      {needsFix ? 'Submit corrected version:' : 'Upload a new revision:'}
                     </label>
                     <input
                       type="file"
-                      onChange={(e) =>
-                        setNewFiles({ ...newFiles, [d.id]: e.target.files[0] })
-                      }
+                      onChange={(e) => setNewFiles({ ...newFiles, [d.id]: e.target.files[0] })}
                       style={{ display: 'block', margin: '4px 0 8px' }}
                     />
-                    <button onClick={() => submitNewVersion(d.id)}>
-                      Submit for review
-                    </button>
+                    <button onClick={() => submitNewVersion(d.id)}>Submit for review</button>
                   </div>
                 )}
               </div>
@@ -261,6 +363,14 @@ export default function Documents({ user }) {
           </div>
         );
       })}
+
+      {filtered.length > limit && (
+        <div style={{ textAlign: 'center', marginTop: 8 }}>
+          <button className="btn-secondary" onClick={() => setLimit(limit + PAGE_SIZE)}>
+            Show more ({filtered.length - limit} remaining)
+          </button>
+        </div>
+      )}
     </div>
   );
 }
