@@ -1,54 +1,194 @@
-const ROLE_INFO = {
-  admin: {
-    title: 'Administrator',
-    can: ['Full access to all areas', 'Review, book, approve and inspect as needed'],
-  },
-  engineer: {
-    title: 'Engineer',
-    can: ['Search and view documents', 'Request a procedure exception', 'Record inspections and upload evidence'],
-  },
-  steward: {
-    title: 'Knowledge Steward',
-    can: ['Upload documents and new versions', 'View document status'],
-  },
-  reviewer: {
-    title: 'Reviewer',
-    can: ['See pending document versions', 'Approve, reject or request changes'],
-  },
-  manager: {
-    title: 'Project Manager',
-    can: ['Approve or reject exception requests', 'Search and book specialists', 'View inspection records'],
-  },
-  specialist: {
-    title: 'Specialist',
-        can: [
-      'View documents',
-      'Keep your qualifications and availability up to date in My Profile',
-      'Managers can only book you when your qualifications are valid and you are available',
-    ],
-  },
-  client: {
-    title: 'Client Representative',
-    can: ['View documents', 'View inspection records and evidence'],
-  },
+import { useState, useEffect } from 'react';
+import api from '../api/api';
+
+const ROLE_LABEL = {
+  admin: 'Administrator',
+  engineer: 'Engineer',
+  steward: 'Knowledge Steward',
+  reviewer: 'Reviewer',
+  manager: 'Project Manager',
+  specialist: 'Specialist',
+  client: 'Client Representative',
 };
 
-export default function Home({ user, go }) {
-  const info = ROLE_INFO[user.role] || { title: user.role, can: [] };
+const ACTIONS = {
+  admin: [
+    { page: 'users', title: 'Manage Users', desc: 'Create users, change roles, reset passwords' },
+    { page: 'audit', title: 'Audit Log', desc: 'See who did what and when' },
+    { page: 'reviews', title: 'Pending Reviews', desc: 'Review document versions' },
+    { page: 'documents', title: 'Documents', desc: 'Browse all documents' },
+  ],
+  engineer: [
+    { page: 'documents', title: 'Find a document', desc: 'Search approved procedures and guidance' },
+    { page: 'exceptions', title: 'Request an exception', desc: 'Ask to use an alternative procedure' },
+    { page: 'inspections', title: 'Record an inspection', desc: 'Save findings and upload evidence' },
+  ],
+  steward: [
+    { page: 'documents', title: 'Upload or update documents', desc: 'Add documents and submit new versions' },
+    { page: 'notifications', title: 'Review feedback', desc: 'See reviewer decisions and notes' },
+  ],
+  reviewer: [
+    { page: 'reviews', title: 'Pending Reviews', desc: 'Approve, reject or request changes' },
+    { page: 'documents', title: 'Documents', desc: 'Browse all documents' },
+  ],
+  manager: [
+    { page: 'booking', title: 'Book a specialist', desc: 'Check qualifications and availability' },
+    { page: 'exceptions', title: 'Exception requests', desc: 'Approve or reject requests' },
+    { page: 'inspections', title: 'Inspection records', desc: 'View findings and evidence' },
+  ],
+  specialist: [
+    { page: 'profile', title: 'My Profile', desc: 'Keep qualifications and availability up to date' },
+    { page: 'notifications', title: 'Notifications', desc: 'See when you are booked' },
+  ],
+  client: [
+    { page: 'documents', title: 'Documents', desc: 'View approved documents' },
+    { page: 'inspections', title: 'Inspection records', desc: 'View findings and evidence' },
+  ],
+};
+
+async function get(url) {
+  try {
+    return (await api.get(url)).data;
+  } catch {
+    return null;
+  }
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export default function Home({ user, go, unread }) {
+  const [stats, setStats] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function load() {
+      const s = [];
+      const role = user.role;
+
+      const docs = await get('/documents');
+      if (docs) {
+        const latest = docs.map((d) => d.versions[0]).filter(Boolean);
+        s.push({ label: 'Documents', value: docs.length, page: 'documents' });
+        s.push({
+          label: 'Approved',
+          value: latest.filter((v) => v.status === 'approved').length,
+          tone: 'good',
+          page: 'documents',
+        });
+        if (role === 'steward' || role === 'admin') {
+          s.push({
+            label: 'Need your action',
+            value: latest.filter((v) => ['changes_requested', 'rejected'].includes(v.status)).length,
+            tone: 'danger',
+            page: 'documents',
+          });
+          s.push({
+            label: 'Waiting for review',
+            value: latest.filter((v) => v.status === 'pending').length,
+            tone: 'warn',
+            page: 'documents',
+          });
+        }
+      }
+
+      if (role === 'reviewer' || role === 'admin') {
+        const p = await get('/reviews/pending');
+        if (p) s.push({ label: 'Pending reviews', value: p.length, tone: 'warn', page: 'reviews' });
+      }
+
+      if (role === 'manager' || role === 'admin') {
+        const e = await get('/exceptions/pending');
+        if (e) s.push({ label: 'Exception requests', value: e.length, tone: 'warn', page: 'exceptions' });
+      }
+      if (role === 'manager') {
+        const sp = await get('/specialists');
+        if (sp) s.push({ label: 'Specialists', value: sp.length, page: 'booking' });
+      }
+
+      if (role === 'engineer') {
+        const pr = await get('/procedures');
+        if (pr) s.push({ label: 'Approved procedures', value: pr.length, page: 'exceptions' });
+      }
+
+      if (role === 'specialist') {
+        const me = await get('/specialists/me');
+        if (me) {
+          const expired = me.qualifications.filter((q) => new Date(q.validUntil) < new Date()).length;
+          s.push({ label: 'Expired qualifications', value: expired, tone: expired ? 'danger' : 'good', page: 'profile' });
+          s.push({ label: 'Upcoming bookings', value: me.bookings.length, page: 'profile' });
+          s.push({ label: 'Availability slots', value: me.availabilities.length, page: 'profile' });
+        }
+      }
+
+      if (role === 'admin') {
+        const u = await get('/users');
+        if (u) s.push({ label: 'Users', value: u.length, page: 'users' });
+      }
+
+      setStats(s);
+      setLoading(false);
+    }
+    load();
+  }, [user.role]);
+
+  const actions = ACTIONS[user.role] || [];
+
   return (
     <div>
-      <div className="card">
-        <h3 style={{ marginTop: 0 }}>Welcome, {user.name}</h3>
-        <p>
-          Your role: <strong>{info.title}</strong>
-        </p>
-        <p>What you can do here:</p>
-        <ul>
-          {info.can.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
-        <button onClick={() => go('documents')}>Go to Documents</button>
+      <div className="hero">
+        <h2>
+          {greeting()}, {user.name.split(' ')[0]}
+        </h2>
+        <div className="hero-sub">
+          {new Date().toLocaleDateString('en-GB', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
+        </div>
+        <span className="role-pill">{ROLE_LABEL[user.role] || user.role}</span>
+      </div>
+
+      <div className="section-title">Overview</div>
+      <div className="stat-grid">
+        <div
+          className={`stat ${unread > 0 ? 'danger' : ''}`}
+          onClick={() => go('notifications')}
+        >
+          <div className="num">{unread}</div>
+          <div className="lbl">Unread notifications</div>
+        </div>
+        {loading && (
+          <div className="stat">
+            <div className="lbl">Loading...</div>
+          </div>
+        )}
+        {stats.map((st) => (
+          <div
+            key={st.label}
+            className={`stat ${st.tone || ''}`}
+            onClick={() => go(st.page)}
+          >
+            <div className="num">{st.value}</div>
+            <div className="lbl">{st.label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="section-title">What you can do</div>
+      <div className="action-grid">
+        {actions.map((a) => (
+          <div key={a.title} className="action" onClick={() => go(a.page)}>
+            <div className="a-title">{a.title}</div>
+            <div className="a-desc">{a.desc}</div>
+          </div>
+        ))}
       </div>
     </div>
   );

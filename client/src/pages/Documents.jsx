@@ -12,7 +12,7 @@ const DATE_OPTIONS = [
 ];
 
 const STATUS_OPTIONS = [
-  { value: 'all', label: 'All statuses' },
+  { value: 'all', label: 'All status' },
   { value: 'pending', label: 'Pending' },
   { value: 'approved', label: 'Approved' },
   { value: 'changes_requested', label: 'Changes requested' },

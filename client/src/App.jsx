@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import api from './api/api';
 import Login from './pages/Login';
 import Home from './pages/Home';
@@ -10,8 +10,8 @@ import Inspections from './pages/Inspections';
 import Users from './pages/Users';
 import Notifications from './pages/Notifications';
 import AuditLog from './pages/AuditLog';
-import ConfirmModal from './components/ConfirmModal';
 import MyProfile from './pages/MyProfile';
+import ConfirmModal from './components/ConfirmModal';
 
 export default function App() {
   const [user, setUser] = useState(
@@ -20,20 +20,47 @@ export default function App() {
   const [page, setPage] = useState('home');
   const [showLogout, setShowLogout] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [toast, setToast] = useState('');
+  const lastUnread = useRef(null);
 
+  async function refreshUnread() {
+    try {
+      const r = await api.get('/notifications');
+      const count = r.data.unread;
+      if (lastUnread.current === null && count > 0) {
+        setToast(`You have ${count} unread notification${count > 1 ? 's' : ''}`);
+      } else if (lastUnread.current !== null && count > lastUnread.current) {
+        setToast(r.data.items[0]?.message || 'You have a new notification');
+      }
+      lastUnread.current = count;
+      setUnread(count);
+    } catch {
+      // network error: chup lagera skip
+    }
+  }
+
+  // Login pachhi ra pratyek 30 second ma notification check
   useEffect(() => {
     if (!user) return;
-    api
-      .get('/notifications')
-      .then((r) => setUnread(r.data.unread))
-      .catch(() => {});
+    refreshUnread();
+    const timer = setInterval(refreshUnread, 30000);
+    return () => clearInterval(timer);
   }, [user, page]);
+
+  // Popup 6 second pachhi afai hatchha
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   function logout() {
     localStorage.clear();
     setUser(null);
     setPage('home');
     setUnread(0);
+    setToast('');
+    lastUnread.current = null;
     setShowLogout(false);
   }
 
@@ -46,13 +73,14 @@ export default function App() {
   const canException = ['engineer', 'manager', 'admin'].includes(user.role);
   const canInspect = ['engineer', 'manager', 'client', 'admin'].includes(user.role);
 
-  function tab(name, label) {
+  function tab(name, label, badge) {
     return (
       <button
         className={page === name ? 'active' : ''}
         onClick={() => setPage(name)}
       >
         {label}
+        {badge > 0 && <span className="nav-badge">{badge > 9 ? '9+' : badge}</span>}
       </button>
     );
   }
@@ -71,7 +99,7 @@ export default function App() {
           {canBook && tab('booking', 'Book Specialist')}
           {canException && tab('exceptions', 'Exceptions')}
           {canInspect && tab('inspections', 'Inspections')}
-          {tab('notifications', unread > 0 ? `Notifications (${unread})` : 'Notifications')}
+          {tab('notifications', 'Notifications', unread)}
           {isSpecialist && tab('profile', 'My Profile')}
           {isAdmin && tab('users', 'Manage Users')}
           {isAdmin && tab('audit', 'Audit Log')}
@@ -81,14 +109,45 @@ export default function App() {
         </div>
       </div>
 
+      {toast && (
+        <div
+          className="toast"
+          onClick={() => {
+            setPage('notifications');
+            setToast('');
+          }}
+        >
+          <div style={{ flex: 1 }}>
+            <div className="toast-title">New notification</div>
+            {toast}
+          </div>
+          <button
+            className="toast-close"
+            onClick={(e) => {
+              e.stopPropagation();
+              setToast('');
+            }}
+          >
+            x
+          </button>
+        </div>
+      )}
+
       <div className="container">
-        {page === 'home' && <Home user={user} go={setPage} />}
+        {page === 'home' && <Home user={user} go={setPage} unread={unread} />}
         {page === 'documents' && <Documents user={user} />}
         {page === 'reviews' && canReview && <Reviews />}
         {page === 'booking' && canBook && <Booking />}
         {page === 'exceptions' && canException && <Exceptions user={user} />}
         {page === 'inspections' && canInspect && <Inspections user={user} />}
-        {page === 'notifications' && <Notifications onChange={() => setUnread(0)} />}
+        {page === 'notifications' && (
+          <Notifications
+            onChange={() => {
+              setUnread(0);
+              lastUnread.current = 0;
+            }}
+          />
+        )}
         {page === 'profile' && isSpecialist && <MyProfile />}
         {page === 'users' && isAdmin && <Users currentUser={user} />}
         {page === 'audit' && isAdmin && <AuditLog />}
