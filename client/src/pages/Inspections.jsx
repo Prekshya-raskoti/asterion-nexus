@@ -79,6 +79,10 @@ export default function Inspections({ user }) {
     }
   }, []);
 
+    useEffect(() => {
+    if (message) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [message]);
+
   function fail(err, fallback) {
     setIsError(true);
     setMessage(err.response?.data?.message || fallback);
@@ -121,6 +125,8 @@ export default function Inspections({ user }) {
       setFormFile(null);
       setFormDesc('');
       setShowForm(false);
+      resetFilters();
+      setOpenId(res.data.id);
       load();
     } catch (err) {
       fail(err, 'Could not save inspection');
@@ -216,7 +222,7 @@ export default function Inspections({ user }) {
                 <option value="">Select approved procedure</option>
                 {procedures.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({p.location})
+                    {p.name} | {p.location} | {p.equipmentConfiguration}
                   </option>
                 ))}
               </select>

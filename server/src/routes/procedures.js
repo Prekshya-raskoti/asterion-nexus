@@ -8,16 +8,26 @@ router.get('/', authenticate, async (req, res) => {
   const procedures = await prisma.procedureVersion.findMany({
     where: { approvalStatus: 'approved' },
     orderBy: { createdAt: 'desc' },
+    include: {
+      documentVersion: {
+        select: {
+          versionNumber: true,
+          document: { select: { title: true } },
+        },
+      },
+    },
   });
   res.json(procedures);
 });
-
 
 router.post('/', authenticate, authorize('steward', 'admin'), async (req, res) => {
   const { name, equipmentConfiguration, location, documentVersionId } = req.body;
 
   if (!name || !equipmentConfiguration || !location || !documentVersionId) {
-    return res.status(400).json({ message: 'All fields are required' });
+    return res.status(400).json({ message: 'Name, equipment configuration, location and document version are required' });
+  }
+  if (name.trim().length < 3) {
+    return res.status(400).json({ message: 'Name must be at least 3 characters' });
   }
 
   const version = await prisma.documentVersion.findUnique({
@@ -30,11 +40,22 @@ router.post('/', authenticate, authorize('steward', 'admin'), async (req, res) =
     return res.status(400).json({ message: 'Document version must be approved first' });
   }
 
+  const duplicate = await prisma.procedureVersion.findFirst({
+    where: {
+      documentVersionId: Number(documentVersionId),
+      location: location.trim(),
+      equipmentConfiguration: equipmentConfiguration.trim(),
+    },
+  });
+  if (duplicate) {
+    return res.status(409).json({ message: 'This variant already exists for the same document version, location and equipment' });
+  }
+
   const procedure = await prisma.procedureVersion.create({
     data: {
-      name,
-      equipmentConfiguration,
-      location,
+      name: name.trim(),
+      equipmentConfiguration: equipmentConfiguration.trim(),
+      location: location.trim(),
       approvalStatus: 'approved',
       documentVersionId: Number(documentVersionId),
     },
@@ -45,6 +66,7 @@ router.post('/', authenticate, authorize('steward', 'admin'), async (req, res) =
       action: 'PROCEDURE_CREATED',
       entity: 'ProcedureVersion',
       entityId: procedure.id,
+      details: `${procedure.name} (${procedure.location}, ${procedure.equipmentConfiguration})`,
       userId: req.user.id,
     },
   });

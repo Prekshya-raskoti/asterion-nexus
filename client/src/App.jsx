@@ -12,6 +12,7 @@ import Notifications from './pages/Notifications';
 import AuditLog from './pages/AuditLog';
 import MyProfile from './pages/MyProfile';
 import ConfirmModal from './components/ConfirmModal';
+import Procedures from './pages/Procedures';
 
 export default function App() {
   const [user, setUser] = useState(
@@ -24,7 +25,6 @@ export default function App() {
   const [toast, setToast] = useState('');
   const lastUnread = useRef(null);
 
-  // Page kholne, sath ma filter pani pathauna sakne
   function goTo(name, filter) {
     setPage(name);
     setPageFilter(filter || null);
@@ -42,7 +42,6 @@ export default function App() {
       lastUnread.current = count;
       setUnread(count);
     } catch {
-      // network error: chup lagera skip
     }
   }
 
@@ -77,6 +76,7 @@ export default function App() {
   const canBook = ['manager', 'admin'].includes(user.role);
   const canException = ['engineer', 'manager', 'admin'].includes(user.role);
   const canInspect = ['engineer', 'manager', 'client', 'admin'].includes(user.role);
+  const canProcedures = ['steward', 'engineer', 'manager', 'admin'].includes(user.role);
 
   function tab(name, label, badge) {
     return (
@@ -103,6 +103,7 @@ export default function App() {
           {canReview && tab('reviews', 'Pending Reviews')}
           {canBook && tab('booking', 'Book Specialist')}
           {canException && tab('exceptions', 'Exceptions')}
+          {canProcedures && tab('procedures', 'Procedures')}
           {canInspect && tab('inspections', 'Inspections')}
           {tab('notifications', 'Notifications', unread)}
           {isSpecialist && tab('profile', 'My Profile')}
@@ -146,6 +147,7 @@ export default function App() {
         {page === 'reviews' && canReview && <Reviews />}
         {page === 'booking' && canBook && <Booking />}
         {page === 'exceptions' && canException && <Exceptions user={user} />}
+        {page === 'procedures' && canProcedures && <Procedures user={user} />}
         {page === 'inspections' && canInspect && <Inspections user={user} />}
         {page === 'notifications' && (
           <Notifications

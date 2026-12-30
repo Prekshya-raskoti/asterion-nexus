@@ -87,7 +87,7 @@ export default function Exceptions({ user }) {
                 <option value="">Select approved procedure</option>
                 {procedures.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({p.location})
+                    {p.name} | {p.location} | {p.equipmentConfiguration}
                   </option>
                 ))}
               </select>

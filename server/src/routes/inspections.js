@@ -126,7 +126,7 @@ router.get('/', authenticate, authorize(...READERS), async (req, res) => {
 
   const records = await prisma.inspectionRecord.findMany({
     where,
-    orderBy: [{ inspectionDate: 'desc' }, { id: 'desc' }],
+    orderBy: { createdAt: 'desc' },
     take: 100,
     include: recordInclude,
   });
