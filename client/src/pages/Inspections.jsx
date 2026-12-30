@@ -52,6 +52,7 @@ export default function Inspections({ user }) {
   const [formFile, setFormFile] = useState(null);
   const [formDesc, setFormDesc] = useState('');
   const [extraFiles, setExtraFiles] = useState({});
+  const [evidenceFor, setEvidenceFor] = useState(null);
 
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
@@ -81,6 +82,12 @@ export default function Inspections({ user }) {
 
     useEffect(() => {
     if (message) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [message]);
+
+    useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(''), 6000);
+    return () => clearTimeout(t);
   }, [message]);
 
   function fail(err, fallback) {
@@ -148,6 +155,7 @@ export default function Inspections({ user }) {
       setIsError(false);
       setMessage(`Evidence added to inspection #${recordId}`);
       setExtraFiles({ ...extraFiles, [recordId]: null });
+      setEvidenceFor(null);
       load();
     } catch (err) {
       fail(err, 'Upload failed');
@@ -337,7 +345,14 @@ export default function Inspections({ user }) {
         const count = r.evidence.length;
         return (
           <div className="card doc-card" key={r.id}>
-            <div className="doc-head" onClick={() => setOpenId(expanded ? null : r.id)}>
+            <div
+              className="doc-head"
+              onClick={() => {
+                setOpenId(expanded ? null : r.id);
+                setEvidenceFor(null);
+                setMessage('');
+              }}
+            >
               <div>
                 <div className="doc-title">
                   Inspection #{r.id} | {r.procedureVersion?.name}
@@ -391,25 +406,39 @@ export default function Inspections({ user }) {
                   </div>
                 ))}
 
-                {canAddEvidence(r) && (
-                  <div
-                    style={{
-                      marginTop: 12,
-                      padding: 10,
-                      border: '1px dashed #cbd2d9',
-                      borderRadius: 6,
-                    }}
-                  >
-                    <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Add evidence</div>
-                    <input
-                      type="file"
-                      accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx"
-                      onChange={(e) => setExtraFiles({ ...extraFiles, [r.id]: e.target.files[0] })}
-                      style={{ display: 'block', margin: '4px 0 8px' }}
-                    />
-                    <button onClick={() => addEvidence(r.id)}>Upload evidence</button>
-                  </div>
-                )}
+                {canAddEvidence(r) &&
+                  (evidenceFor === r.id ? (
+                    <div
+                      style={{
+                        marginTop: 12,
+                        padding: 10,
+                        border: '1px dashed #cbd2d9',
+                        borderRadius: 6,
+                      }}
+                    >
+                      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
+                        Add more evidence
+                      </div>
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.txt,.doc,.docx"
+                        onChange={(e) => setExtraFiles({ ...extraFiles, [r.id]: e.target.files[0] })}
+                        style={{ display: 'block', margin: '4px 0 8px' }}
+                      />
+                      <button onClick={() => addEvidence(r.id)}>Upload evidence</button>{' '}
+                      <button className="btn-secondary" onClick={() => setEvidenceFor(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="btn-secondary"
+                      style={{ marginTop: 12 }}
+                      onClick={() => setEvidenceFor(r.id)}
+                    >
+                      + Add more evidence
+                    </button>
+                  ))}
               </div>
             )}
           </div>
