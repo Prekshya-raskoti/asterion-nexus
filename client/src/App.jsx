@@ -108,7 +108,7 @@ export default function App() {
           {isSpecialist && tab('profile', 'My Profile')}
           {isAdmin && tab('users', 'Manage Users')}
           {isAdmin && tab('audit', 'Audit Log')}
-          <button className="btn-danger" onClick={() => setShowLogout(true)}>
+          <button className="logout-btn" onClick={() => setShowLogout(true)}>
             Logout
           </button>
         </div>
