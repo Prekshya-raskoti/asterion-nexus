@@ -4,25 +4,82 @@ const path = require('path');
 const fs = require('fs');
 const prisma = require('../lib/prisma');
 const { authenticate, authorize } = require('../middleware/auth');
+const { notifyRole } = require('../lib/notify');
 
 const router = express.Router();
 
 const uploadDir = path.join(__dirname, '../../uploads');
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir);
 
+const ALLOWED_TYPES = ['.pdf', '.png', '.jpg', '.jpeg', '.txt', '.doc', '.docx'];
+
 const upload = multer({
   storage: multer.diskStorage({
     destination: uploadDir,
     filename: (req, file, cb) => cb(null, Date.now() + '-' + file.originalname),
   }),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!ALLOWED_TYPES.includes(ext)) {
+      return cb(new Error('Unsupported file type. Allowed: ' + ALLOWED_TYPES.join(', ')));
+    }
+    cb(null, true);
+  },
 });
 
+function receiveFile(req, res, next) {
+  upload.single('file')(req, res, (err) => {
+    if (err) {
+      const message =
+        err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (maximum 10 MB)' : err.message;
+      return res.status(400).json({ message });
+    }
+    next();
+  });
+}
+
+const READERS = ['engineer', 'manager', 'client', 'admin'];
+
+function canView(user, record) {
+  if (user.role === 'engineer') return record.recordedById === user.id;
+  return READERS.includes(user.role);
+}
+
+function canAddEvidence(user, record) {
+  return user.role === 'admin' || (user.role === 'engineer' && record.recordedById === user.id);
+}
+
+const recordInclude = {
+  recordedBy: { select: { name: true } },
+  project: { select: { name: true } },
+  procedureVersion: {
+    select: { id: true, name: true, location: true, equipmentConfiguration: true },
+  },
+  evidence: { orderBy: { uploadedAt: 'asc' } },
+};
 
 router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) => {
   const { projectId, procedureVersionId, inspectionDate, findings } = req.body;
 
   if (!projectId || !procedureVersionId || !inspectionDate || !findings) {
     return res.status(400).json({ message: 'Project, procedure version, date and findings are required' });
+  }
+  if (findings.trim().length < 5) {
+    return res.status(400).json({ message: 'Findings must be at least 5 characters' });
+  }
+
+  const date = new Date(inspectionDate);
+  if (isNaN(date)) {
+    return res.status(400).json({ message: 'Invalid inspection date' });
+  }
+  if (date > new Date()) {
+    return res.status(400).json({ message: 'Inspection date cannot be in the future' });
+  }
+
+  const project = await prisma.project.findUnique({ where: { id: Number(projectId) } });
+  if (!project) {
+    return res.status(404).json({ message: 'Project not found' });
   }
 
   const procedure = await prisma.procedureVersion.findUnique({
@@ -40,8 +97,8 @@ router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) 
     data: {
       projectId: Number(projectId),
       procedureVersionId: Number(procedureVersionId),
-      inspectionDate: new Date(inspectionDate),
-      findings,
+      inspectionDate: date,
+      findings: findings.trim(),
       recordedById: req.user.id,
     },
   });
@@ -56,11 +113,62 @@ router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) 
     },
   });
 
+  await notifyRole(
+    'manager',
+    `Inspection #${record.id} was recorded using "${procedure.name}".`
+  );
+
   res.status(201).json(record);
 });
 
+router.get('/', authenticate, authorize(...READERS), async (req, res) => {
+  const where = req.user.role === 'engineer' ? { recordedById: req.user.id } : {};
 
-router.post('/:id/evidence', authenticate, authorize('engineer', 'admin'), upload.single('file'), async (req, res) => {
+  const records = await prisma.inspectionRecord.findMany({
+    where,
+    orderBy: [{ inspectionDate: 'desc' }, { id: 'desc' }],
+    take: 100,
+    include: recordInclude,
+  });
+  res.json(records);
+});
+
+router.get('/evidence/:id/file', authenticate, authorize(...READERS), async (req, res) => {
+  const evidence = await prisma.evidence.findUnique({
+    where: { id: Number(req.params.id) },
+    include: { inspectionRecord: true },
+  });
+  if (!evidence) {
+    return res.status(404).json({ message: 'Evidence not found' });
+  }
+  if (!canView(req.user, evidence.inspectionRecord)) {
+    return res.status(403).json({ message: 'You do not have permission' });
+  }
+
+  const filePath = path.join(uploadDir, evidence.fileLocation);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({
+      message: 'File is no longer on the server (free hosting storage is temporary)',
+    });
+  }
+  res.sendFile(filePath);
+});
+
+router.get('/:id', authenticate, authorize(...READERS), async (req, res) => {
+  const record = await prisma.inspectionRecord.findUnique({
+    where: { id: Number(req.params.id) },
+    include: recordInclude,
+  });
+  if (!record) {
+    return res.status(404).json({ message: 'Inspection record not found' });
+  }
+  if (!canView(req.user, record)) {
+    return res.status(403).json({ message: 'You do not have permission' });
+  }
+  res.json(record);
+});
+
+router.post('/:id/evidence', authenticate, authorize('engineer', 'admin'), receiveFile, async (req, res) => {
   const id = Number(req.params.id);
 
   if (!req.file) {
@@ -69,14 +177,19 @@ router.post('/:id/evidence', authenticate, authorize('engineer', 'admin'), uploa
 
   const record = await prisma.inspectionRecord.findUnique({ where: { id } });
   if (!record) {
+    fs.unlink(req.file.path, () => {});
     return res.status(404).json({ message: 'Inspection record not found' });
+  }
+  if (!canAddEvidence(req.user, record)) {
+    fs.unlink(req.file.path, () => {});
+    return res.status(403).json({ message: 'Only the engineer who recorded this inspection can add evidence' });
   }
 
   const evidence = await prisma.evidence.create({
     data: {
       inspectionRecordId: id,
       evidenceType: req.body.evidenceType || 'document',
-      description: req.body.description,
+      description: req.body.description || null,
       fileLocation: req.file.filename,
     },
   });
@@ -86,23 +199,12 @@ router.post('/:id/evidence', authenticate, authorize('engineer', 'admin'), uploa
       action: 'EVIDENCE_UPLOADED',
       entity: 'Evidence',
       entityId: evidence.id,
+      details: `Added to inspection #${id}`,
       userId: req.user.id,
     },
   });
 
   res.status(201).json(evidence);
-});
-
-
-router.get('/:id', authenticate, authorize('engineer', 'manager', 'client', 'admin'), async (req, res) => {
-  const record = await prisma.inspectionRecord.findUnique({
-    where: { id: Number(req.params.id) },
-    include: { evidence: true, procedureVersion: true, recordedBy: { select: { name: true } } },
-  });
-  if (!record) {
-    return res.status(404).json({ message: 'Inspection record not found' });
-  }
-  res.json(record);
 });
 
 module.exports = router;

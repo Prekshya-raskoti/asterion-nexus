@@ -528,3 +528,36 @@ textarea {
   background: #c62828;
   opacity: 1;
 }
+
+.badge.good { background: var(--success); }
+.badge.bad { background: var(--danger); }
+
+.ev-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid #e4e7eb;
+  font-size: 13px;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 4px 10px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+
+.detail-grid .k { color: #7b8794; }
+
+textarea {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #cbd2d9;
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: inherit;
+}
