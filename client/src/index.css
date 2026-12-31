@@ -593,3 +593,57 @@ textarea {
   font-size: 12px;
   margin-top: 2px;
 }
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.chip {
+  background: white;
+  border-radius: 10px;
+  padding: 8px 14px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  font-size: 13px;
+  color: #52606d;
+  border-top: 3px solid var(--accent);
+}
+
+.chip b {
+  display: block;
+  font-size: 20px;
+  color: var(--primary);
+}
+
+.chip.warn { border-top-color: #d68910; }
+.chip.good { border-top-color: var(--success); }
+.chip.bad { border-top-color: var(--danger); }
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.tabs button {
+  background: #e4e7eb;
+  color: var(--text);
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.tabs button.on {
+  background: var(--primary);
+  color: white;
+}
+
+.reason-box {
+  background: #f4f6f9;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin: 8px 0;
+}

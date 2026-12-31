@@ -61,6 +61,25 @@ router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) 
   res.status(201).json(request);
 });
 
+router.get('/', authenticate, authorize('engineer', 'manager', 'admin'), async (req, res) => {
+  const where = req.user.role === 'engineer' ? { requestedById: req.user.id } : {};
+
+  const items = await prisma.exceptionRequest.findMany({
+    where,
+    orderBy: { requestDate: 'desc' },
+    take: 100,
+    include: {
+      procedureVersion: {
+        select: { name: true, location: true, equipmentConfiguration: true },
+      },
+      project: { select: { name: true } },
+      requestedBy: { select: { name: true } },
+      decidedBy: { select: { name: true } },
+    },
+  });
+  res.json(items);
+});
+
 router.get('/pending', authenticate, authorize('manager', 'admin'), async (req, res) => {
   const requests = await prisma.exceptionRequest.findMany({
     where: { status: 'pending' },
