@@ -46,7 +46,7 @@ function canView(user, record) {
   return READERS.includes(user.role);
 }
 
-function canAddEvidence(user, record) {
+function canModify(user, record) {
   return user.role === 'admin' || (user.role === 'engineer' && record.recordedById === user.id);
 }
 
@@ -57,6 +57,10 @@ const recordInclude = {
     select: { id: true, name: true, location: true, equipmentConfiguration: true },
   },
   evidence: { orderBy: { uploadedAt: 'asc' } },
+  amendments: {
+    orderBy: { createdAt: 'asc' },
+    include: { createdBy: { select: { name: true } } },
+  },
 };
 
 router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) => {
@@ -88,7 +92,6 @@ router.post('/', authenticate, authorize('engineer', 'admin'), async (req, res) 
   if (!procedure) {
     return res.status(404).json({ message: 'Procedure version not found' });
   }
-  // Business rule: approved procedure matra
   if (procedure.approvalStatus !== 'approved') {
     return res.status(400).json({ message: 'Only approved procedure versions can be used for inspections' });
   }
@@ -180,7 +183,7 @@ router.post('/:id/evidence', authenticate, authorize('engineer', 'admin'), recei
     fs.unlink(req.file.path, () => {});
     return res.status(404).json({ message: 'Inspection record not found' });
   }
-  if (!canAddEvidence(req.user, record)) {
+  if (!canModify(req.user, record)) {
     fs.unlink(req.file.path, () => {});
     return res.status(403).json({ message: 'Only the engineer who recorded this inspection can add evidence' });
   }
@@ -205,6 +208,46 @@ router.post('/:id/evidence', authenticate, authorize('engineer', 'admin'), recei
   });
 
   res.status(201).json(evidence);
+});
+
+router.post('/:id/amendments', authenticate, authorize('engineer', 'admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  const { note } = req.body;
+
+  if (!note || note.trim().length < 10) {
+    return res.status(400).json({ message: 'Describe the amendment (at least 10 characters)' });
+  }
+
+  const record = await prisma.inspectionRecord.findUnique({ where: { id } });
+  if (!record) {
+    return res.status(404).json({ message: 'Inspection record not found' });
+  }
+  if (!canModify(req.user, record)) {
+    return res.status(403).json({ message: 'Only the engineer who recorded this inspection can amend it' });
+  }
+
+  const amendment = await prisma.inspectionAmendment.create({
+    data: {
+      inspectionRecordId: id,
+      note: note.trim(),
+      createdById: req.user.id,
+    },
+    include: { createdBy: { select: { name: true } } },
+  });
+
+  await prisma.auditLog.create({
+    data: {
+      action: 'INSPECTION_AMENDED',
+      entity: 'InspectionRecord',
+      entityId: id,
+      details: note.trim().slice(0, 120),
+      userId: req.user.id,
+    },
+  });
+
+  await notifyRole('manager', `Inspection #${id} has a new amendment: ${note.trim().slice(0, 100)}`);
+
+  res.status(201).json(amendment);
 });
 
 module.exports = router;

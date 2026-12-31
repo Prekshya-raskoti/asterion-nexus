@@ -15,6 +15,7 @@ const EVIDENCE_OPTIONS = [
   { value: 'all', label: 'All records' },
   { value: 'with', label: 'With evidence' },
   { value: 'missing', label: 'Missing evidence' },
+  { value: 'amended', label: 'Amended' },
 ];
 
 function cutoffDate(value) {
@@ -51,14 +52,17 @@ export default function Inspections({ user }) {
   const [findings, setFindings] = useState('');
   const [formFile, setFormFile] = useState(null);
   const [formDesc, setFormDesc] = useState('');
+
   const [extraFiles, setExtraFiles] = useState({});
   const [evidenceFor, setEvidenceFor] = useState(null);
+  const [amendFor, setAmendFor] = useState(null);
+  const [amendNote, setAmendNote] = useState({});
 
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
 
   const canRecord = ['engineer', 'admin'].includes(user.role);
-  const canAddEvidence = (r) =>
+  const canModify = (r) =>
     user.role === 'admin' || (user.role === 'engineer' && r.recordedById === user.id);
 
   async function load() {
@@ -80,12 +84,9 @@ export default function Inspections({ user }) {
     }
   }, []);
 
-    useEffect(() => {
-    if (message) window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [message]);
-
-    useEffect(() => {
+  useEffect(() => {
     if (!message) return;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     const t = setTimeout(() => setMessage(''), 6000);
     return () => clearTimeout(t);
   }, [message]);
@@ -93,6 +94,13 @@ export default function Inspections({ user }) {
   function fail(err, fallback) {
     setIsError(true);
     setMessage(err.response?.data?.message || fallback);
+  }
+
+  function resetFilters() {
+    setSearch('');
+    setDateRange('all');
+    setEvidenceFilter('all');
+    setLimit(PAGE_SIZE);
   }
 
   async function saveRecord() {
@@ -162,6 +170,25 @@ export default function Inspections({ user }) {
     }
   }
 
+  async function addAmendment(recordId) {
+    const note = (amendNote[recordId] || '').trim();
+    if (note.length < 10) {
+      setIsError(true);
+      setMessage('Describe the amendment (at least 10 characters)');
+      return;
+    }
+    try {
+      await api.post(`/inspections/${recordId}/amendments`, { note });
+      setIsError(false);
+      setMessage(`Amendment added to inspection #${recordId}. The original record is unchanged.`);
+      setAmendNote({ ...amendNote, [recordId]: '' });
+      setAmendFor(null);
+      load();
+    } catch (err) {
+      fail(err, 'Could not add amendment');
+    }
+  }
+
   async function downloadEvidence(ev) {
     try {
       const res = await api.get(`/inspections/evidence/${ev.id}/file`, { responseType: 'blob' });
@@ -185,19 +212,13 @@ export default function Inspections({ user }) {
     }
     if (evidenceFilter === 'with' && r.evidence.length === 0) return false;
     if (evidenceFilter === 'missing' && r.evidence.length > 0) return false;
+    if (evidenceFilter === 'amended' && r.amendments.length === 0) return false;
     if (cutoff && new Date(r.inspectionDate) < cutoff) return false;
     return true;
   });
 
   const visible = filtered.slice(0, limit);
   const filtersActive = search || dateRange !== 'all' || evidenceFilter !== 'all';
-
-  function resetFilters() {
-    setSearch('');
-    setDateRange('all');
-    setEvidenceFilter('all');
-    setLimit(PAGE_SIZE);
-  }
 
   return (
     <div>
@@ -343,6 +364,7 @@ export default function Inspections({ user }) {
       {visible.map((r) => {
         const expanded = openId === r.id;
         const count = r.evidence.length;
+        const amendCount = r.amendments.length;
         return (
           <div className="card doc-card" key={r.id}>
             <div
@@ -350,6 +372,7 @@ export default function Inspections({ user }) {
               onClick={() => {
                 setOpenId(expanded ? null : r.id);
                 setEvidenceFor(null);
+                setAmendFor(null);
                 setMessage('');
               }}
             >
@@ -362,6 +385,11 @@ export default function Inspections({ user }) {
                 </div>
               </div>
               <div className="doc-right">
+                {amendCount > 0 && (
+                  <span className="badge pending">
+                    {amendCount} amendment{amendCount > 1 ? 's' : ''}
+                  </span>
+                )}
                 <span className={`badge ${count > 0 ? 'good' : 'bad'}`}>
                   {count > 0 ? `${count} evidence` : 'No evidence'}
                 </span>
@@ -371,24 +399,85 @@ export default function Inspections({ user }) {
 
             {expanded && (
               <div className="doc-body">
-                <div className="detail-grid">
-                  <span className="k">Findings</span>
-                  <span>{r.findings}</span>
-                  <span className="k">Inspection date</span>
-                  <span>{fmtDate(r.inspectionDate)}</span>
-                  <span className="k">Recorded by</span>
-                  <span>{r.recordedBy?.name}</span>
-                  <span className="k">Recorded on</span>
-                  <span>{fmtDateTime(r.createdAt)}</span>
-                  <span className="k">Project</span>
-                  <span>{r.project?.name}</span>
-                  <span className="k">Procedure used</span>
-                  <span>
-                    {r.procedureVersion?.name} ({r.procedureVersion?.location}, {r.procedureVersion?.equipmentConfiguration})
-                  </span>
+                <div className="original-box">
+                  <span className="tag">Original record (cannot be edited)</span>
+                  <div className="detail-grid" style={{ margin: '4px 0 0' }}>
+                    <span className="k">Findings</span>
+                    <span>{r.findings}</span>
+                    <span className="k">Inspection date</span>
+                    <span>{fmtDate(r.inspectionDate)}</span>
+                    <span className="k">Recorded by</span>
+                    <span>{r.recordedBy?.name}</span>
+                    <span className="k">Recorded on</span>
+                    <span>{fmtDateTime(r.createdAt)}</span>
+                    <span className="k">Project</span>
+                    <span>{r.project?.name}</span>
+                    <span className="k">Procedure used</span>
+                    <span>
+                      {r.procedureVersion?.name} ({r.procedureVersion?.location},{' '}
+                      {r.procedureVersion?.equipmentConfiguration})
+                    </span>
+                  </div>
                 </div>
 
-                <div style={{ fontSize: 13, fontWeight: 600, margin: '12px 0 2px' }}>Evidence</div>
+                <div style={{ fontSize: 13, fontWeight: 600, margin: '12px 0 2px' }}>
+                  Amendments ({amendCount})
+                </div>
+                {amendCount === 0 && (
+                  <div style={{ fontSize: 13, color: '#7b8794', padding: '4px 0' }}>
+                    No amendments. The record stands as originally recorded.
+                  </div>
+                )}
+                {r.amendments.map((a) => (
+                  <div className="amend-item" key={a.id}>
+                    <div>{a.note}</div>
+                    <div className="meta">
+                      Added by {a.createdBy?.name} on {fmtDateTime(a.createdAt)}
+                    </div>
+                  </div>
+                ))}
+
+                {canModify(r) &&
+                  (amendFor === r.id ? (
+                    <div
+                      style={{
+                        marginTop: 8,
+                        padding: 10,
+                        border: '1px dashed #cbd2d9',
+                        borderRadius: 6,
+                      }}
+                    >
+                      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
+                        Add an amendment
+                      </div>
+                      <div style={{ fontSize: 12, color: '#7b8794', marginBottom: 6 }}>
+                        The original record stays unchanged. Describe what is corrected or added.
+                      </div>
+                      <textarea
+                        rows={3}
+                        placeholder="e.g. Corrosion on beam B2 is deeper than first recorded (about 4 mm)."
+                        value={amendNote[r.id] || ''}
+                        onChange={(e) => setAmendNote({ ...amendNote, [r.id]: e.target.value })}
+                        style={{ marginBottom: 8 }}
+                      />
+                      <button className="btn-success" onClick={() => addAmendment(r.id)}>
+                        Save amendment
+                      </button>{' '}
+                      <button className="btn-secondary" onClick={() => setAmendFor(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="btn-secondary"
+                      style={{ marginTop: 8 }}
+                      onClick={() => setAmendFor(r.id)}
+                    >
+                      + Add amendment
+                    </button>
+                  ))}
+
+                <div style={{ fontSize: 13, fontWeight: 600, margin: '16px 0 2px' }}>Evidence</div>
                 {count === 0 && (
                   <div style={{ fontSize: 13, color: '#c0392b', padding: '6px 0' }}>
                     No evidence has been attached to this inspection.
@@ -406,7 +495,7 @@ export default function Inspections({ user }) {
                   </div>
                 ))}
 
-                {canAddEvidence(r) &&
+                {canModify(r) &&
                   (evidenceFor === r.id ? (
                     <div
                       style={{
